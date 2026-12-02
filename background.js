@@ -1,0 +1,572 @@
+// Service worker: owns the open-tabs queue and the results list.
+// The popup only sends commands; the queue keeps running after the popup closes.
+
+import { MAX_ITEMS, parseList, searchUrl, siteQuery, tabTarget, toTarget, withDefaults } from './lib/parse.js';
+import './lib/vefogix-usage.js';   // usage only (a check ran, how many - never the sites) → Vefogix Studio
+
+globalThis.VefogixUsage.init('index-checker');
+chrome.runtime.onInstalled.addListener((d) => globalThis.VefogixUsage.track(d.reason === 'install' ? 'install' : 'update'));
+
+const KEY = 'results';
+const MAX_RESULTS = 1000;
+
+// Item states: queued -> opening -> loading -> indexed | none | blocked | unknown | error
+// "stopped" = was queued when the user pressed Stop (or a captcha paused the queue).
+let state = null; // { items: [], running: false, notice: null | 'blocked' }
+let chain = Promise.resolve();
+let pumping = false;
+let stopRequested = false;
+const runs = new Map(); // runId -> { windowId, groupId, size } for the life of this worker
+
+// ---------- state ----------
+
+async function load() {
+  if (!state) {
+    const stored = (await chrome.storage.session.get(KEY))[KEY];
+    state = { items: [], notice: null, ...stored, running: false };
+    // A fresh worker has no queue running; leave unfinished work for Resume.
+    for (const it of state.items) if (it.state === 'queued' || it.state === 'opening') it.state = 'stopped';
+  }
+  return state;
+}
+
+/** Serialised read-modify-write of the results list. Return `false` from fn to skip saving. */
+function update(fn) {
+  const run = chain.then(async () => {
+    const s = await load();
+    const out = fn(s);
+    if (out !== false) await chrome.storage.session.set({ [KEY]: s });
+    return out;
+  });
+  chain = run.catch((e) => console.warn('[index-checker]', e));
+  return run;
+}
+
+async function getSettings() {
+  return withDefaults((await chrome.storage.local.get('settings')).settings);
+}
+
+const findItem = (s, id) => s.items.find((i) => i.id === id);
+const fresh = { count: null, total: null, more: false };
+
+/** Progress of the current run, for the popup's bar. Starts over when the queue was idle. */
+function addProgress(s, n) {
+  if (!pumping || !s.progress) s.progress = { done: 0, total: 0 };
+  s.progress.total += n;
+}
+
+// ---------- queue ----------
+
+/**
+ * entries: [{ target, via }], via = { windowId?, index?, active?, group?, run?, newWindow?, tabId? }.
+ * New or re-queued items move to the top of the results list, in the order given.
+ */
+async function enqueue(entries) {
+  if (!entries.length) return 0;
+  const { engine } = await getSettings();
+  const added = await update((s) => {
+    const block = [];
+    for (const { target, via } of entries.slice(0, MAX_ITEMS)) {
+      let it = s.items.find((i) => i.target === target && i.engine === engine);
+      if (it && block.includes(it)) continue;
+      if (!it) it = { id: crypto.randomUUID(), target, engine };
+      Object.assign(it, { ...fresh, state: 'queued', via, tabId: null });
+      block.push(it);
+    }
+    const ids = new Set(block.map((i) => i.id));
+    s.items = [...block, ...s.items.filter((i) => !ids.has(i.id))].slice(0, MAX_RESULTS);
+    addProgress(s, block.length);
+    return block.length;
+  });
+  stopRequested = false;
+  pump();
+  return added;
+}
+
+async function pump() {
+  if (pumping) return;
+  pumping = true;
+  await update((s) => void (s.running = true));
+  await refreshBadge();
+  try {
+    while (!stopRequested) {
+      const item = await update((s) => {
+        const next = s.items.find((i) => i.state === 'queued');
+        if (!next) return false;
+        next.state = 'opening';
+        s.running = true;
+        return { ...next };
+      });
+      if (!item) break;
+      await openItem(item);
+      await refreshBadge();
+
+      const more = await update((s) => s.items.some((i) => i.state === 'queued') || false);
+      if (!more || stopRequested) break;
+      await sleep((await getSettings()).delay);
+    }
+  } finally {
+    pumping = false;
+    const pending = await update((s) => {
+      s.running = false;
+      for (const it of s.items) if (it.state === 'opening') it.state = 'stopped';
+      return s.items.some((i) => i.state === 'queued');
+    });
+    await refreshBadge();
+    // Something was queued while the previous loop was winding down.
+    if (pending && !stopRequested) pump();
+  }
+}
+
+async function openItem(item) {
+  const url = searchUrl(item.target, item.engine);
+  const via = item.via || {};
+  let tab = null;
+
+  try {
+    if (via.tabId != null) {
+      tab = await chrome.tabs.update(via.tabId, { url });
+    } else if (via.newWindow) {
+      const run = runs.get(via.run);
+      if (run?.windowId != null) {
+        tab = await chrome.tabs.create({ windowId: run.windowId, url, active: false }).catch(() => null);
+      }
+      if (!tab) {
+        const win = await chrome.windows.create({ url, focused: true });
+        tab = win.tabs[0];
+        runs.set(via.run, { windowId: win.id, groupId: null, size: 0 });
+      }
+    } else {
+      const props = { url, active: !!via.active };
+      if (via.windowId != null) props.windowId = via.windowId;
+      if (via.index != null) props.index = via.index;
+      tab = await chrome.tabs.create(props);
+    }
+  } catch {
+    // The original window/tab is gone: fall back to a new tab in the focused window.
+    tab = await chrome.tabs.create({ url, active: !!via.active }).catch(() => null);
+  }
+
+  await update((s) => {
+    const it = findItem(s, item.id);
+    if (!it || it.state !== 'opening') return false; // cleared or re-queued meanwhile
+    delete it.via;
+    if (s.progress) s.progress.done++;
+    if (!tab) return void Object.assign(it, { tabId: null, state: 'error' });
+    for (const x of s.items) if (x.tabId === tab.id) x.tabId = null; // a reused tab belongs to the new check
+    Object.assign(it, { tabId: tab.id, state: 'loading', at: Date.now() });
+  });
+
+  if (tab && via.group) await addToGroup(tab, via.run);
+}
+
+async function addToGroup(tab, runId) {
+  const run = runs.get(runId) || { size: 0 };
+  try {
+    let groupId = run.groupId;
+    try {
+      if (groupId == null) throw new Error('no group yet');
+      await chrome.tabs.group({ groupId, tabIds: tab.id });
+    } catch {
+      groupId = await chrome.tabs.group({ tabIds: tab.id, createProperties: { windowId: tab.windowId } });
+      run.size = 0;
+    }
+    run.groupId = groupId;
+    run.size = (run.size || 0) + 1;
+    runs.set(runId, run);
+    await chrome.tabGroups.update(groupId, { title: `site: ${run.size}`, color: 'blue' });
+  } catch {
+    // Grouping is cosmetic (e.g. not allowed in this window type); never block opening.
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => {
+    const end = Date.now() + ms;
+    const tick = () => (stopRequested || Date.now() >= end ? resolve() : setTimeout(tick, 100));
+    tick();
+  });
+}
+
+async function refreshBadge() {
+  try {
+    const s = await load();
+    const left = s.items.filter((i) => i.state === 'queued' || i.state === 'opening').length;
+    const text = pumping && left ? String(left) : s.notice ? '!' : '';
+    await chrome.action.setBadgeBackgroundColor({ color: s.notice ? '#d97706' : '#2563eb' });
+    await chrome.action.setBadgeText({ text });
+  } catch {
+    // Badge is decoration only.
+  }
+}
+
+// ---------- actions ----------
+
+async function openTargets(targets, { windowId } = {}) {
+  const settings = await getSettings();
+  const via = { windowId, group: settings.group, newWindow: settings.newWindow, run: crypto.randomUUID(), active: false };
+  if (targets.length) globalThis.VefogixUsage.track('check', targets.length);
+  return enqueue(targets.map((target) => ({ target, via })));
+}
+
+/** Reloads tabs in place as site: searches. Duplicates, pinned and non-website tabs are skipped. */
+async function convertTabsIn(scope, windowId) {
+  const settings = await getSettings();
+  const tabs = await chrome.tabs.query(scope === 'all' ? { windowId } : { windowId, highlighted: true });
+  const seen = new Set();
+  const entries = [];
+  for (const tab of tabs) {
+    if (scope === 'all' && tab.pinned) continue;
+    const target = tabTarget(tab.url || tab.pendingUrl, settings); // pendingUrl: first load still in flight
+    if (!target || seen.has(target)) continue;
+    seen.add(target);
+    entries.push({ target, via: { tabId: tab.id } });
+  }
+  return enqueue(entries);
+}
+
+async function stop() {
+  stopRequested = true;
+  await update((s) => {
+    s.captchaPause = false; // the user stopped it: a solved captcha doesn't start it again
+    s.running = false; // the loop exits after its current step; show "stopped" right away
+    for (const it of s.items) if (it.state === 'queued') it.state = 'stopped';
+  });
+  await refreshBadge();
+}
+
+async function resume() {
+  await update((s) => {
+    s.notice = null;
+    s.captchaPause = false;
+    const stopped = s.items.filter((it) => it.state === 'stopped');
+    for (const it of stopped) it.state = 'queued';
+    addProgress(s, stopped.length);
+  });
+  stopRequested = false;
+  pump();
+}
+
+async function focusItem(id) {
+  const it = findItem(await load(), id);
+  if (!it) return;
+  if (it.tabId != null) {
+    try {
+      const tab = await chrome.tabs.update(it.tabId, { active: true });
+      await chrome.windows.update(tab.windowId, { focused: true });
+      return;
+    } catch {
+      // Tab is gone; reopen below.
+    }
+  }
+  await enqueue([{ target: it.target, via: { active: true } }]);
+}
+
+async function recheck(id) {
+  const it = findItem(await load(), id);
+  if (!it) return;
+  if (it.tabId != null) {
+    try {
+      await chrome.tabs.update(it.tabId, { url: searchUrl(it.target, it.engine) });
+      await update((s) => {
+        const x = findItem(s, id);
+        if (x) Object.assign(x, { ...fresh, state: 'loading', at: Date.now() });
+      });
+      return;
+    } catch {
+      // Tab is gone; reopen below.
+    }
+  }
+  await enqueue([{ target: it.target, via: { active: false } }]);
+}
+
+async function closeTabs(ids) {
+  const want = new Set(ids);
+  const tabIds = (await load()).items.filter((i) => want.has(i.id) && i.tabId != null).map((i) => i.tabId);
+  if (tabIds.length) await chrome.tabs.remove(tabIds).catch(() => {});
+  return tabIds.length;
+}
+
+const DASHBOARD = chrome.runtime.getURL('dashboard/dashboard.html');
+
+/** Opens (or focuses) the audit dashboard; hosts are handed over through storage. */
+async function openDashboard(hosts = [], run = false) {
+  if (hosts.length) {
+    const prev = (await chrome.storage.local.get('auditInbox')).auditInbox;
+    const merged = [...new Set([...(prev?.hosts || []), ...hosts])];
+    await chrome.storage.local.set({ auditInbox: { hosts: merged, run: run || !!prev?.run, at: Date.now() } });
+  }
+  const tabs = await chrome.tabs.query({});
+  const tab = tabs.find((t) => (t.url || t.pendingUrl || '').startsWith(DASHBOARD));
+  if (tab) {
+    await chrome.tabs.update(tab.id, { active: true });
+    await chrome.windows.update(tab.windowId, { focused: true });
+  } else {
+    await chrome.tabs.create({ url: DASHBOARD });
+  }
+}
+
+const hostFrom = (url) => toTarget(url, { stripWww: false, domainOnly: true })?.replace(/^\*\./, '') || null;
+
+async function clearResults() {
+  stopRequested = true;
+  await update((s) => {
+    s.items = [];
+    s.notice = null;
+    s.progress = null;
+  });
+  await refreshBadge();
+}
+
+// ---------- reports from the search page ----------
+
+function normQuery(q) {
+  let s = String(q || '');
+  try {
+    s = decodeURIComponent(s);
+  } catch {
+    // keep as is
+  }
+  return s.replace(/^site:\s*/i, '').replace(/\/+$/, '').trim().toLowerCase();
+}
+
+async function onSerpResult(msg, tab) {
+  if (tab?.id == null) return;
+  const blocked = msg.state === 'blocked';
+  if (!blocked) await forgetCaptcha(tab.id);
+  let goOn = false;
+  const paused = await update((s) => {
+    const it = s.items.find((i) => i.tabId === tab.id);
+    if (!it || it.state === 'queued' || it.state === 'opening') return false;
+    if (!blocked && normQuery(msg.q) !== normQuery(siteQuery(it.target))) return false; // user searched something else
+    const byBuster = !blocked && (it.captcha?.state === 'solving' || it.captcha?.state === 'solved');
+    if (!blocked) delete it.captcha;
+    Object.assign(it, { ...fresh, state: msg.state, count: msg.count ?? null, total: msg.total ?? null, more: !!msg.more, at: Date.now() });
+
+    if (blocked && pumping) {
+      // Hammering Google after a captcha only makes it worse: pause the rest.
+      s.notice = 'blocked';
+      s.captchaPause = true;
+      for (const x of s.items) if (x.state === 'queued') x.state = 'stopped';
+      return true;
+    }
+    if (!s.items.some((x) => x.state === 'blocked')) {
+      s.notice = null;
+      // Buster solved the captcha that paused the queue: it goes on (one the user solved waits for Resume)
+      goOn = byBuster && !!s.captchaPause;
+    }
+    return undefined;
+  });
+  if (paused === true) stopRequested = true;
+  await refreshBadge();
+  if (goOn) await resume();
+}
+
+// ---------- captcha: the free Buster extension solves it ----------
+// Two tries per captcha in all; then Buster leaves it to the user (it never fights them for it).
+// Buster (and reCAPTCHA) only answer a real click, so the click goes through the debugger: a short
+// "started debugging this browser" bar shows while it clicks. Only on Google's /sorry page, only in
+// a tab this extension opened (the queue's tabs, the site audit's Google tab).
+const BUSTER_TRIES = 2;
+const BUSTER_CLICKS = 6; // per try: the checkbox, audio, reload, Buster's button - with room to spare
+const WATCH = 'captchaTabs'; // other pages' search tabs (the site audit): tabId -> { tries, state, clicks }
+const SORRY = /^https:\/\/www\.google\.[a-z.]+\/sorry\//i;
+
+async function watchedTabs() {
+  return (await chrome.storage.session.get(WATCH))[WATCH] || {};
+}
+async function forgetCaptcha(tabId, unwatch = false) {
+  const w = await watchedTabs();
+  if (!(tabId in w)) return;
+  if (unwatch) delete w[tabId];
+  else w[tabId] = {}; // still watched; the next captcha gets two fresh tries
+  await chrome.storage.session.set({ [WATCH]: w });
+}
+
+/** fn(captcha) on this tab's captcha record (a queue item's, else a watched tab's); its result, or null. */
+async function withCaptcha(tabId, fn) {
+  let hit = false;
+  const out = await update((s) => {
+    const it = s.items.find((i) => i.tabId === tabId && i.state === 'blocked');
+    if (!it) return false;
+    hit = true;
+    return fn(it.captcha || (it.captcha = { tries: 0 }));
+  });
+  if (hit) return out;
+  const w = await watchedTabs();
+  if (!(tabId in w)) return null;
+  const r = fn(w[tabId]);
+  await chrome.storage.session.set({ [WATCH]: w });
+  return r;
+}
+
+async function onCaptcha(msg, sender) {
+  const tabId = sender.tab?.id;
+  if (tabId == null || sender.frameId !== 0 || !SORRY.test(sender.url || '')) return null;
+
+  if (msg.step === 'start') {
+    if (!(await getSettings()).buster) return { go: false };
+    const attempt = await withCaptcha(tabId, (c) => {
+      if ((c.tries || 0) >= BUSTER_TRIES || c.state === 'nobuster') return false;
+      c.tries = (c.tries || 0) + 1;
+      c.state = 'solving';
+      c.clicks = 0;
+      return c.tries;
+    });
+    if (!attempt) return { go: false };
+    await chrome.tabs.update(tabId, { active: true }).catch(() => {}); // a captcha is solved in view
+    await refreshBadge();
+    return { go: true, attempt, of: BUSTER_TRIES };
+  }
+
+  if (msg.step === 'click') {
+    const x = Number(msg.x);
+    const y = Number(msg.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > 10000 || y > 10000) return false;
+    const ok = await withCaptcha(tabId, (c) => {
+      if (c.state !== 'solving' || (c.clicks || 0) >= BUSTER_CLICKS) return false;
+      c.clicks = (c.clicks || 0) + 1;
+      return true;
+    });
+    return ok ? trustedClick(tabId, x, y) : false;
+  }
+
+  if (msg.step === 'result') {
+    await withCaptcha(tabId, (c) => {
+      if (c.state !== 'solving') return false;
+      c.state = msg.outcome === 'solved' ? 'solved' : msg.outcome === 'nobuster' ? 'nobuster' : c.tries >= BUSTER_TRIES ? 'manual' : 'retry';
+    });
+    await refreshBadge();
+    return true;
+  }
+  return null;
+}
+
+/** A real mouse click at (x, y) - CSS pixels of the tab's viewport - through the debugger. */
+async function trustedClick(tabId, x, y) {
+  const target = { tabId };
+  try {
+    await chrome.debugger.attach(target, '1.3');
+  } catch {
+    return false; // DevTools (or another debugger) is open on that tab
+  }
+  try {
+    const at = { x: Math.round(x), y: Math.round(y) };
+    await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', { type: 'mouseMoved', ...at });
+    await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', { type: 'mousePressed', ...at, button: 'left', buttons: 1, clickCount: 1 });
+    await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', { type: 'mouseReleased', ...at, button: 'left', buttons: 0, clickCount: 1 });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await chrome.debugger.detach(target).catch(() => {});
+  }
+}
+
+// ---------- wiring ----------
+
+const handlers = {
+  serp: (msg, sender) => onSerpResult(msg, sender.tab),
+  captcha: (msg, sender) => onCaptcha(msg, sender),
+  // the site audit's own Google tab: Buster may solve its captcha too
+  'captcha-watch': async (msg, sender) => {
+    if (!sender.url?.startsWith(chrome.runtime.getURL('')) || !Number.isInteger(msg.tabId)) return false;
+    const w = await watchedTabs();
+    w[msg.tabId] = {};
+    await chrome.storage.session.set({ [WATCH]: w });
+    return true;
+  },
+  open: (msg) => openTargets(msg.targets || [], { windowId: msg.windowId }),
+  convert: (msg) => convertTabsIn(msg.scope, msg.windowId),
+  stop: () => stop(),
+  resume: () => resume(),
+  clear: () => clearResults(),
+  focus: (msg) => focusItem(msg.id),
+  recheck: (msg) => recheck(msg.id),
+  'close-tabs': (msg) => closeTabs(msg.ids || []),
+  'open-dashboard': (msg) => openDashboard(msg.hosts || [], !!msg.run),
+};
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  const handler = handlers[msg?.type];
+  if (!handler) return false;
+  Promise.resolve()
+    .then(() => handler(msg, sender))
+    .then(
+      (result) => sendResponse({ ok: true, result }),
+      (e) => sendResponse({ ok: false, error: String(e?.message || e) })
+    );
+  return true;
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  forgetCaptcha(tabId, true).catch(() => {});
+  update((s) => {
+    let hit = false;
+    for (const it of s.items) {
+      if (it.tabId !== tabId) continue;
+      it.tabId = null;
+      if (it.state === 'loading') it.state = 'unknown';
+      hit = true;
+    }
+    return hit ? undefined : false;
+  });
+});
+
+chrome.tabs.onReplaced.addListener((added, removed) => {
+  update((s) => {
+    const it = s.items.find((i) => i.tabId === removed);
+    if (!it) return false;
+    it.tabId = added;
+  });
+});
+
+chrome.commands.onCommand.addListener(async (command, tab) => {
+  if (command !== 'check-current-tab') return;
+  const windowId = tab?.windowId ?? (await chrome.windows.getLastFocused()).id;
+  await convertTabsIn('selected', windowId);
+});
+
+// ---------- context menu ----------
+
+const WEB = ['http://*/*', 'https://*/*'];
+
+function createMenus() {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: 'page', title: 'Check indexing – this page', contexts: ['page'], documentUrlPatterns: WEB });
+    chrome.contextMenus.create({ id: 'domain', title: 'Check indexing – whole domain', contexts: ['page'], documentUrlPatterns: WEB });
+    chrome.contextMenus.create({ id: 'link', title: 'Check indexing – this link', contexts: ['link'], targetUrlPatterns: WEB });
+    chrome.contextMenus.create({ id: 'selection', title: 'Check indexing – selected domains', contexts: ['selection'] });
+    chrome.contextMenus.create({ id: 'sep', type: 'separator', contexts: ['page', 'link', 'selection'] });
+    chrome.contextMenus.create({ id: 'audit-page', title: 'Full site audit – this site', contexts: ['page'], documentUrlPatterns: WEB });
+    chrome.contextMenus.create({ id: 'audit-link', title: 'Full site audit – this link', contexts: ['link'], targetUrlPatterns: WEB });
+    chrome.contextMenus.create({ id: 'audit-selection', title: 'Full site audit – selected domains', contexts: ['selection'] });
+  });
+}
+
+chrome.runtime.onInstalled.addListener(createMenus);
+chrome.runtime.onStartup.addListener(refreshBadge);
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (String(info.menuItemId).startsWith('audit-')) {
+    const hosts =
+      info.menuItemId === 'audit-selection'
+        ? parseList(info.selectionText, { stripWww: false, domainOnly: true }).items.map((t) => t.replace(/^\*\./, ''))
+        : [hostFrom(info.menuItemId === 'audit-link' ? info.linkUrl : info.pageUrl || tab?.url)].filter(Boolean);
+    if (hosts.length) await openDashboard(hosts, true);
+    return;
+  }
+  const settings = await getSettings();
+  const beside = tab ? { windowId: tab.windowId, index: tab.index + 1, active: true } : { active: true };
+
+  if (info.menuItemId === 'selection') {
+    const { items } = parseList(info.selectionText, settings);
+    if (items.length === 1) await enqueue([{ target: items[0], via: beside }]);
+    else if (items.length) await openTargets(items, { windowId: tab?.windowId });
+    return;
+  }
+
+  const source = info.menuItemId === 'link' ? info.linkUrl : info.pageUrl || tab?.url;
+  const target = toTarget(source, info.menuItemId === 'domain' ? { ...settings, domainOnly: true } : settings);
+  if (target) await enqueue([{ target, via: beside }]);
+});

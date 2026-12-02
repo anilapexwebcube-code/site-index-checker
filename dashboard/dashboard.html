@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Publisher Site Audit · Index Checker</title>
+  <link rel="icon" href="../icons/icon32.png" />
+  <link rel="stylesheet" href="../ui/theme.css" />
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.4 15.4 20.5 20.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="m7.6 10.7 2 2 3.7-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.8c0-.4.4-.8.8-.8h4.4c.4 0 .8.4.8.8V7m3 0-.8 11.2A2 2 0 0 1 15.2 20H8.8a2 2 0 0 1-2-1.8L6 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.2M12 17h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-google" viewBox="0 0 24 24"><path d="M20.6 12.2c0-.6-.1-1.2-.2-1.8H12v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z" fill="currentColor"/><path d="M12 21c2.4 0 4.5-.8 5.9-2.2L15 16.6c-.8.5-1.8.9-3 .9-2.3 0-4.3-1.6-5-3.7H4v2.3A9 9 0 0 0 12 21z" fill="currentColor" opacity=".75"/><path d="M7 13.8a5.4 5.4 0 0 1 0-3.5V8H4a9 9 0 0 0 0 8.1z" fill="currentColor" opacity=".55"/><path d="M12 6.6c1.3 0 2.5.5 3.4 1.3L18 5.4A9 9 0 0 0 4 8l3 2.3c.7-2.1 2.7-3.7 5-3.7z" fill="currentColor" opacity=".9"/></symbol>
+    <symbol id="i-empty" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 9.5h17M8 13.5h8M8 16.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="brand">
+      <span class="logo"><svg><use href="#i-logo"/></svg></span>
+      <div class="brand-text">
+        <b>Publisher Site Audit</b>
+        <small>Live status · expiry · Google index · quality signals</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="importBtn" type="button" class="btn"><svg><use href="#i-upload"/></svg><span>Import</span></button>
+      <input id="fileInput" type="file" accept=".xlsx,.csv,.txt,text/csv" hidden />
+      <div class="menu-wrap">
+        <button id="exportBtn" type="button" class="btn" aria-haspopup="menu"><svg><use href="#i-download"/></svg><span>Export</span><svg class="chev"><use href="#i-chev"/></svg></button>
+        <div id="exportMenu" class="menu" role="menu" hidden>
+          <button type="button" role="menuitem" data-export="xlsx-all"><b>Excel (.xlsx)</b><small>All sites, with Summary and Problems sheets</small></button>
+          <button type="button" role="menuitem" data-export="xlsx-view"><b>Excel: current view</b><small>Only the rows matching your filters</small></button>
+          <button type="button" role="menuitem" data-export="csv-view"><b>CSV: current view</b><small>Plain text for any tool</small></button>
+          <button type="button" role="menuitem" data-export="copy-view"><b>Copy domains</b><small>Domains in the current view, one per line</small></button>
+        </div>
+      </div>
+      <button id="settingsBtn" type="button" class="btn icon-only" title="Checks and speed" aria-label="Checks and speed"><svg><use href="#i-sliders"/></svg></button>
+      <button id="runBtn" type="button" class="btn-primary"><svg id="runIcon"><use href="#i-play"/></svg><span id="runLabel">Run checks</span></button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="card add">
+      <textarea id="addInput" spellcheck="false" autocomplete="off" placeholder="Paste publisher domains or URLs: one per line, or separated by commas&#10;example.com&#10;https://www.example.org/blog/"></textarea>
+      <div class="add-side">
+        <div id="addMeta" class="add-meta">Paste a list, or drop a CSV / Excel file anywhere on this page.</div>
+        <button id="addBtn" type="button" class="btn-primary sm" disabled>Add sites</button>
+      </div>
+    </section>
+
+    <div id="banner" class="banner" hidden></div>
+
+    <section id="cards" class="cards"></section>
+
+    <section class="card table-card">
+      <div class="tablebar">
+        <label class="search">
+          <svg><use href="#i-search"/></svg>
+          <input id="search" type="search" placeholder="Search domain, title or problem…  ( / )" autocomplete="off" />
+        </label>
+        <button id="filterTag" type="button" class="filter-tag" title="Clear filter" hidden><span>Showing: <b id="filterName"></b></span><svg><use href="#i-close"/></svg></button>
+        <div class="menu-wrap">
+          <button id="bulkBtn" type="button" class="btn sm" aria-haspopup="menu"><span>Actions</span><svg class="chev"><use href="#i-chev"/></svg></button>
+          <div id="bulkMenu" class="menu right" role="menu" hidden>
+            <button type="button" role="menuitem" data-bulk="recheck"><b>Re-check rows in view</b><small>Runs all enabled checks again</small></button>
+            <button type="button" role="menuitem" data-bulk="index"><b>Re-check Google index</b><small>Only the indexed-pages count</small></button>
+            <button type="button" role="menuitem" data-bulk="open"><b>Open site: searches</b><small>One Google tab per row in view</small></button>
+            <button type="button" role="menuitem" data-bulk="remove" class="danger"><b>Remove rows in view</b><small>Deletes them from this list</small></button>
+            <button type="button" role="menuitem" data-bulk="clear" class="danger"><b>Clear the whole list</b><small>Removes every site and result</small></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="domain">Site</th>
+              <th data-sort="verdict">Verdict</th>
+              <th data-sort="status">Status</th>
+              <th data-sort="indexed" class="num">Indexed</th>
+              <th data-sort="sitemap" class="num">Sitemap</th>
+              <th data-sort="expiry">Expiry</th>
+              <th data-sort="age">Age</th>
+              <th data-sort="activity">Last post</th>
+              <th data-sort="issues">Problems</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div id="empty" class="empty" hidden>
+          <span class="empty-ico"><svg><use href="#i-empty"/></svg></span>
+          <b id="emptyTitle">No sites yet</b>
+          <span id="emptyText">Paste domains above or import your publisher sheet (CSV / Excel). Then press <b>Run checks</b>.</span>
+        </div>
+      </div>
+      <div class="tablefoot">
+        <span id="countInfo" class="muted"></span>
+        <button id="moreBtn" type="button" class="btn sm" hidden>Show more</button>
+      </div>
+    </section>
+  </main>
+
+  <aside id="drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-title"><b id="drawerTitle"></b><small id="drawerSub"></small></div>
+      <button id="drawerClose" type="button" class="icon-btn" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </aside>
+  <div id="scrim" class="scrim" hidden></div>
+
+  <div id="settingsPanel" class="popover" hidden>
+    <div class="pop-section">
+      <div class="pop-title">Checks</div>
+      <label class="row"><span class="row-text">Website status &amp; SEO signals<small>HTTP status, redirects, HTTPS, speed, noindex, robots.txt, parked / suspended pages</small></span><input type="checkbox" class="switch" data-opt="live" /></label>
+      <label class="row"><span class="row-text">Domain expiry &amp; age<small>Registry (RDAP): expiry date, creation date, registrar, status</small></span><input type="checkbox" class="switch" data-opt="whois" /></label>
+      <label class="row"><span class="row-text">Google indexed pages<small>site: result count, read in one background Google tab</small></span><input type="checkbox" class="switch" data-opt="index" /></label>
+      <label class="row"><span class="row-text">Last post date<small>RSS feed, WordPress or sitemap dates</small></span><input type="checkbox" class="switch" data-opt="activity" /></label>
+      <label class="row"><span class="row-text">Sitemap page count<small>URLs listed in the sitemap, compared with indexed pages</small></span><input type="checkbox" class="switch" data-opt="sitemap" /></label>
+      <label class="row"><span class="row-text">Domain history<small>First Wayback Machine capture, finds re-registered (dropped) domains. Slower</small></span><input type="checkbox" class="switch" data-opt="history" /></label>
+    </div>
+    <div class="pop-section">
+      <div class="pop-title">Speed</div>
+      <div class="row"><span class="row-text">Sites checked at once</span><div class="seg" data-opt="concurrency"><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="8">8</button></div></div>
+      <div class="row"><span class="row-text">Google delay<small>Longer is safer from captchas</small></span><div class="seg" data-opt="googleDelay"><button type="button" data-v="2000">2s</button><button type="button" data-v="3000">3s</button><button type="button" data-v="5000">5s</button><button type="button" data-v="8000">8s</button></div></div>
+      <div class="row"><span class="row-text">Inactive after<small>Flag sites with no new posts for</small></span><div class="seg" data-opt="inactiveDays"><button type="button" data-v="90">90d</button><button type="button" data-v="180">180d</button><button type="button" data-v="365">1y</button></div></div>
+    </div>
+  </div>
+
+  <div id="dropzone" class="dropzone" hidden><div><svg><use href="#i-upload"/></svg><b>Drop your CSV or Excel file</b><span>Website / domain column is detected automatically</span></div></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

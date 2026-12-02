@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Index Checker</title>
+  <link rel="stylesheet" href="../ui/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.4 15.4 20.5 20.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="m7.6 10.7 2 2 3.7-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-tab" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-tabs" viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 4h11.5A2.5 2.5 0 0 1 21 6.5V16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.8c0-.4.4-.8.8-.8h4.4c.4 0 .8.4.8.8V7m3 0-.8 11.2A2 2 0 0 1 15.2 20H8.8a2 2 0 0 1-2-1.8L6 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.2M12 17h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-empty" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M15.4 15.4 20.5 20.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-audit" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m8.8 12 2.2 2.2 4.2-4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-xlsx" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m9 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <span class="logo"><svg><use href="#i-logo"/></svg></span>
+        <div class="brand-text"><b>Index Checker</b><small>Bulk <code>site:</code> search</small></div>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" data-view="check" aria-selected="true">Check</button>
+        <button type="button" role="tab" data-view="results" aria-selected="false">Results<span id="resCount" class="pill" hidden>0</span></button>
+      </nav>
+      <button id="dashBtn" type="button" class="head-btn" title="Open the site audit dashboard" aria-label="Open the site audit dashboard"><svg><use href="#i-grid"/></svg></button>
+    </header>
+
+    <!-- CHECK -->
+    <main id="view-check" class="view">
+      <div class="quick">
+        <button id="thisTab" type="button" class="quick-btn">
+          <span class="q-ico"><svg><use href="#i-tab"/></svg></span>
+          <span class="q-text"><b id="thisTabLabel">This tab</b><small id="thisTabHint">Reload as site: search</small></span>
+        </button>
+        <button id="allTabs" type="button" class="quick-btn">
+          <span class="q-ico"><svg><use href="#i-tabs"/></svg></span>
+          <span class="q-text"><b id="allTabsLabel">All tabs</b><small id="allTabsHint">Every site in this window</small></span>
+        </button>
+      </div>
+
+      <section class="card input-card">
+        <div class="card-head">
+          <label for="input">Domains or page URLs</label>
+          <button id="clearInput" type="button" class="link-btn" hidden>Clear</button>
+        </div>
+        <textarea id="input" spellcheck="false" autocomplete="off"
+          placeholder="example.com&#10;https://www.example.com/blog/post&#10;One per line, or separated by commas"></textarea>
+        <div id="meta" class="meta"><span class="muted">Paste a list. <code>site:</code> is added for you.</span></div>
+        <ul id="preview" class="preview" hidden></ul>
+      </section>
+
+      <details id="options" class="card options">
+        <summary>
+          <span class="opt-title">Options</span>
+          <span id="optSummary" class="opt-summary"></span>
+          <svg class="chev"><use href="#i-chev"/></svg>
+        </summary>
+        <div class="opt-body">
+          <div class="row">
+            <span class="row-text">Search engine</span>
+            <div class="seg" data-key="engine" role="radiogroup" aria-label="Search engine">
+              <button type="button" data-v="google">Google</button>
+              <button type="button" data-v="bing">Bing</button>
+            </div>
+          </div>
+          <label class="row">
+            <span class="row-text"><span>Remove <code>www.</code></span><small>Covers every subdomain of the site</small></span>
+            <input type="checkbox" class="switch" data-key="stripWww" />
+          </label>
+          <label class="row">
+            <span class="row-text">Root domain only<small>Ignore page paths in pasted URLs</small></span>
+            <input type="checkbox" class="switch" data-key="domainOnly" />
+          </label>
+          <label class="row">
+            <span class="row-text">Group tabs<small>Keep new result tabs in one tab group</small></span>
+            <input type="checkbox" class="switch" data-key="group" />
+          </label>
+          <label class="row">
+            <span class="row-text">Open in a new window</span>
+            <input type="checkbox" class="switch" data-key="newWindow" />
+          </label>
+          <label class="row">
+            <span class="row-text">Auto-solve Google's captcha<small>With the free Buster extension - 2 tries, then it's yours to solve</small></span>
+            <input type="checkbox" class="switch" data-key="buster" />
+          </label>
+          <div class="row">
+            <span class="row-text">Delay between tabs<small>Helps avoid Google's captcha</small></span>
+            <div class="seg" data-key="delay" role="radiogroup" aria-label="Delay between tabs">
+              <button type="button" data-v="0">Off</button>
+              <button type="button" data-v="500">0.5s</button>
+              <button type="button" data-v="1000">1s</button>
+              <button type="button" data-v="2000">2s</button>
+              <button type="button" data-v="3000">3s</button>
+            </div>
+          </div>
+        </div>
+      </details>
+    </main>
+
+    <!-- RESULTS -->
+    <main id="view-results" class="view" hidden>
+      <div id="banner" class="banner" hidden></div>
+      <div id="filters" class="filters" role="tablist"></div>
+      <ul id="results" class="results"></ul>
+      <div id="empty" class="empty" hidden>
+        <span class="empty-ico"><svg><use href="#i-empty"/></svg></span>
+        <b>No checks yet</b>
+        <span>Paste domains on the Check tab, or use <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> on any page.</span>
+      </div>
+    </main>
+
+    <footer class="bottom">
+      <div id="foot-check" class="foot split">
+        <button id="openBtn" type="button" class="btn-primary" disabled>
+          <span id="openLabel">Open tabs</span>
+          <span class="kbd-hint">Ctrl ↵</span>
+        </button>
+        <button id="auditBtn" type="button" class="btn tall" title="Full audit in the dashboard: live status, expiry, Google index, quality"><svg><use href="#i-audit"/></svg><span>Audit</span></button>
+      </div>
+      <div id="foot-results" class="foot actions" hidden>
+        <button id="excelBtn" type="button" class="btn" title="Download these results as an Excel file"><svg><use href="#i-xlsx"/></svg><span>Excel</span></button>
+        <button id="copyBtn" type="button" class="btn"><svg><use href="#i-copy"/></svg><span>Copy</span></button>
+        <button id="closeBtn" type="button" class="btn"><svg><use href="#i-close"/></svg><span id="closeLabel">Close tabs</span></button>
+        <button id="clearBtn" type="button" class="btn danger"><svg><use href="#i-trash"/></svg><span>Clear</span></button>
+      </div>
+      <p style="margin:6px 0 0;font-size:10.5px;opacity:.6;text-align:center">Usage counts (never the sites) go to Vefogix Studio with your Chrome email.</p>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
