@@ -1,5 +1,6 @@
 import { BIG_BATCH, ENGINES, MAX_ITEMS, diagnoseInput, parseList, tabTarget, toTarget, withDefaults } from '../lib/parse.js';
-import { DEFAULT_CUSTOM_URLS, buildCustomUrls, customTabLimit, isAhrefsTrafficUrl, parseCustomUrlTemplates } from '../lib/custom-urls.js';
+import { DEFAULT_CUSTOM_URLS, buildCustomUrls, customDataProvider, customTabLimit, parseCustomUrlTemplates, storedCustomUrls } from '../lib/custom-urls.js';
+import { aggregateCustomMetric, buildCustomExportTable, CUSTOM_EXPORT_FIELDS, CUSTOM_METRIC_COLUMNS } from '../lib/custom-export.js';
 import { buildXlsx, download, stamp } from '../lib/xlsx.js';
 import '../lib/vefogix-usage.js';   // usage only → Vefogix Studio
 
@@ -9,6 +10,7 @@ globalThis.VefogixUsage.track('open');
 const $ = (id) => document.getElementById(id);
 const STALE_MS = 20000;
 const PREVIEW_ROWS = 100;
+const CUSTOM_EXPORT_FIELDS_VERSION = 2;
 
 const STATUS = {
   queued: { group: 'pending', label: 'Queued', sub: 'Waiting to open' },
@@ -41,6 +43,7 @@ let parsed = { items: [], invalid: [], dupes: 0 };
 let windowId;
 let tabs = [];
 let filter = 'all';
+let selectedCustomExportFieldKeys = new Set();
 const rows = new Map();
 
 // ---------- helpers ----------
@@ -317,11 +320,18 @@ async function openCustomTabs() {
     if (!go) return;
   }
   const customUrls = buildCustomUrls(domains, templates, settings.engine);
-  if (customUrls.some(isAhrefsTrafficUrl)) {
+  const providers = [...new Set(customUrls.map(customDataProvider).filter(Boolean))];
+  const metricOrigins = providers.flatMap((provider) => {
+    if (provider.startsWith('ahrefs-')) return ['https://*.ahrefs.com/*'];
+    if (provider === 'moz-domain-analysis') return ['https://moz.com/*'];
+    return [];
+  });
+  if (metricOrigins.length) {
     try {
-      await chrome.permissions.request({ origins: ['https://*.ahrefs.com/*'] });
+      const granted = await chrome.permissions.request({ origins: [...new Set(metricOrigins)] });
+      if (!granted) toast('Page access was not granted; the URLs will open, but their metrics may not be readable.');
     } catch (e) {
-      toast(`Could not request Ahrefs access: ${e.message}`);
+      toast(`Could not request metric page access: ${e.message}`);
     }
   }
   disarm(btn);
@@ -463,62 +473,161 @@ function reloadTabsSoon() {
 
 // ---------- results ----------
 
-const CUSTOM_METRIC_COLUMNS = [
-  { key: 'visits', label: 'Visits' },
-  { key: 'uniqueVisitors', label: 'Unique visitors' },
-  { key: 'pageViews', label: 'Page views' },
-];
-
 function customMetricSummary(it) {
-  const found = CUSTOM_METRIC_COLUMNS
-    .filter(({ key }) => it.metrics?.[key])
+  return CUSTOM_METRIC_COLUMNS
+    .filter(({ key }) => it.metrics?.[key] != null && String(it.metrics[key]).trim() !== '')
     .map(({ key, label }) => `${label}: ${it.metrics[key]}`);
-  if (it.metrics?.organicTraffic) found.push(`Organic traffic: ${it.metrics.organicTraffic}`);
-  if (!found.length && it.metric && it.value) found.push(`${it.metric}: ${it.value}`);
-  return found;
 }
 
 function customPrimaryValue(it) {
-  return it.metrics?.visits || it.metrics?.organicTraffic || it.metrics?.uniqueVisitors || it.metrics?.pageViews || it.value || '';
+  const primaryMetric = [
+    'visits', 'organicTraffic', 'domainRating', 'domainAuthority', 'pageAuthority',
+    'uniqueVisitors', 'pageViews', 'spamScore',
+  ].find((key) => it.metrics?.[key] != null && String(it.metrics[key]).trim() !== '');
+  return primaryMetric ? it.metrics[primaryMetric] : it.value || '';
 }
 
-function customMetricExport(it, detail) {
-  const values = CUSTOM_METRIC_COLUMNS.map(({ key }) => it.metrics?.[key] || '');
-  if (!values.some(Boolean) && it.metric && it.value) {
-    const column = CUSTOM_METRIC_COLUMNS.find(({ label }) => label.toLowerCase() === it.metric.toLowerCase());
-    if (column) values[CUSTOM_METRIC_COLUMNS.indexOf(column)] = it.value;
+function renderExportFields() {
+  const panel = $('exportFields');
+  const hasCustomItems = results.items.some((it) => it.kind === 'custom');
+  panel.hidden = !hasCustomItems;
+  if (!hasCustomItems) return;
+
+  const options = $('exportFieldOptions');
+  options.replaceChildren();
+  for (const { key, label } of CUSTOM_EXPORT_FIELDS) {
+    const checkbox = h('input', { type: 'checkbox', 'data-export-field': key });
+    checkbox.checked = selectedCustomExportFieldKeys.has(key);
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked) selectedCustomExportFieldKeys.add(key);
+      else selectedCustomExportFieldKeys.delete(key);
+      updateExportFieldSummary();
+      saveCustomExportFields();
+    });
+    options.append(h('label', { class: 'export-field' }, checkbox, label));
   }
-  const extra = it.metrics?.organicTraffic
-    ? ['Organic traffic', it.metrics.organicTraffic]
-    : it.metric && !CUSTOM_METRIC_COLUMNS.some(({ label }) => label.toLowerCase() === it.metric.toLowerCase())
-      ? [it.metric, it.value || '']
-      : values.some(Boolean)
-        ? ['', '']
-        : [it.dataRequired ? '' : 'Result', detail];
-  return [...values, ...extra];
+  const actions = h('div', { class: 'export-field-actions' });
+  const all = h('button', { type: 'button', class: 'btn-sm', 'data-export-selection': 'all', text: 'Select all' });
+  const none = h('button', { type: 'button', class: 'btn-sm', 'data-export-selection': 'none', text: 'Clear all' });
+  actions.append(all, none);
+  options.append(actions);
+  updateExportFieldSummary();
+}
+
+function updateExportFieldSummary() {
+  $('exportFieldSummary').textContent = `${selectedCustomExportFieldKeys.size} of ${CUSTOM_EXPORT_FIELDS.length} selected`;
+}
+
+function saveCustomExportFields() {
+  chrome.storage.local.set({
+    customExportFields: [...selectedCustomExportFieldKeys],
+    customExportFieldsVersion: CUSTOM_EXPORT_FIELDS_VERSION,
+  })
+    .catch((error) => toast(`Couldn't save export fields: ${error.message}`));
+}
+
+function customExportStatus(it) {
+  if (it.kind !== 'custom') return display(it).label;
+  if (it.state === 'loading' && Date.now() - (it.at || 0) > 35000) return 'No data';
+  return ({
+    opening: 'Opening',
+    loading: 'Reading',
+    success: 'Success',
+    unavailable: 'No data',
+    error: 'Failed',
+  })[it.state] || 'Check tab';
+}
+
+function customExportValues(group) {
+  const distinct = (items, valueFor) => [...new Set(items
+    .map(valueFor)
+    .filter((value) => value != null && String(value).trim() !== '')
+    .map((value) => String(value).replace(/[\t\r\n]+/g, ' ').trim()))].join('; ');
+  const indexItems = group.items.filter((it) => it.kind !== 'custom');
+  const links = group.items.map((it) => {
+    if (it.kind === 'custom') return { value: it.url, href: it.url };
+    const query = `site:${it.target}`;
+    return { value: query, href: ENGINES[it.engine]?.url(query) };
+  }).filter((link) => link.value);
+  const uniqueLinks = [...new Map(links.map((link) => [link.value, link])).values()];
+  const latest = Math.max(0, ...group.items.map((it) => new Date(it.at || 0).getTime()).filter(Number.isFinite));
+  const values = {
+    domain: group.target,
+    tool: distinct(group.items, (it) => it.kind === 'custom' ? it.service : 'Index check'),
+    status: distinct(group.items, customExportStatus),
+    engine: distinct(indexItems, (it) => ENGINES[it.engine]?.name || 'Google'),
+    indexedResults: distinct(indexItems, (it) => {
+      if (it.state === 'indexed') return it.total ?? (it.count != null ? `${it.count}${it.more ? '+' : ''}` : '');
+      return it.state === 'none' ? 0 : '';
+    }),
+    details: distinct(group.items, (it) => {
+      if (it.kind !== 'custom') return display(it).sub || '';
+      if (it.detail) return it.detail;
+      if (it.state === 'success') return customMetricSummary(it).length ? '' : 'URL opened successfully';
+      return display(it).sub || '';
+    }),
+    url: uniqueLinks.map((link) => link.value).join(' | '),
+    checkedAt: latest ? new Date(latest).toLocaleString() : '',
+    links: uniqueLinks,
+  };
+  for (const { key } of CUSTOM_METRIC_COLUMNS) {
+    values[key] = aggregateCustomMetric(group.items, key);
+  }
+  return values;
+}
+
+function customExportStatusStyle(group) {
+  if (group.items.some((it) => (
+    (it.kind === 'custom' && it.state === 'error')
+    || (it.kind !== 'custom' && ['none', 'error'].includes(it.state))
+  ))) return 'bad';
+  if (group.items.some((it) => display(it).group === 'review')) return 'warn';
+  if (group.items.every((it) => ['success', 'indexed'].includes(display(it).group))) return 'good';
+  return 'muted';
+}
+
+function customExportTable(items, forExcel = false) {
+  return buildCustomExportTable(
+    items,
+    selectedCustomExportFieldKeys,
+    customExportValues,
+    (group, { key }, value, values) => {
+      if (forExcel && key === 'status') return { v: value, style: customExportStatusStyle(group) };
+      if (forExcel && key === 'url' && values.links.length === 1) {
+        return { v: value, href: values.links[0].href };
+      }
+      return value;
+    }
+  );
 }
 
 function display(it) {
   if (it.kind === 'custom') {
     const stale = it.state === 'loading' && Date.now() - (it.at || 0) > 35000;
+    const provider = it.dataProvider || customDataProvider(it.url);
+    const providerLabel = {
+      'ahrefs-traffic': 'Ahrefs traffic',
+      'ahrefs-authority': 'Ahrefs authority',
+      'moz-domain-analysis': 'Moz metrics',
+    }[provider] || 'metrics';
     if (stale) {
       return {
         group: 'review',
         label: 'No data',
-        sub: `${it.service} · No traffic response received; check Ahrefs access or the open tab.`,
+        sub: `${it.service} · No ${providerLabel} response received; check page access or the open tab.`,
       };
     }
     const metricSummary = customMetricSummary(it);
     const primaryValue = customPrimaryValue(it);
     const status = {
       opening: { group: 'pending', label: 'Opening', sub: 'Opening URL…' },
-      loading: { group: 'pending', label: 'Reading', sub: 'Waiting for Ahrefs traffic data…' },
+      loading: { group: 'pending', label: 'Reading', sub: `Waiting for ${providerLabel}…` },
       success: {
         group: 'success',
-        label: primaryValue || (metricSummary.length ? 'Traffic data' : 'Success'),
+        label: primaryValue || (metricSummary.length ? 'Metrics read' : 'Success'),
         sub: metricSummary.length ? metricSummary.join(' · ') : it.detail || 'URL opened successfully',
       },
-      unavailable: { group: 'review', label: 'No data', sub: it.detail || 'Traffic data is unavailable' },
+      unavailable: { group: 'review', label: 'No data', sub: it.detail || `${providerLabel} is unavailable` },
       error: { group: 'review', label: 'Failed', sub: it.detail || "The URL couldn't be opened" },
     }[it.state] || { group: 'review', label: 'Check tab', sub: 'Open the tab to see results' };
     const closed = it.tabId == null && !['opening', 'error'].includes(it.state);
@@ -584,6 +693,7 @@ function renderResults() {
   const list = results.items.map((it) => ({ it, d: display(it) }));
   const counts = { all: list.length, success: 0, indexed: 0, none: 0, review: 0, pending: 0, idle: 0 };
   for (const { d } of list) counts[d.group]++;
+  renderExportFields();
 
   const pill = $('resCount');
   pill.hidden = !list.length;
@@ -700,24 +810,13 @@ function visibleItems() {
 async function copyResults() {
   const items = visibleItems();
   if (items.some((it) => it.kind === 'custom')) {
-    const lines = [['Domain', 'Tool', 'Status', 'Visits', 'Unique visitors', 'Page views', 'Other metric', 'Other value / details', 'URL'].join('\t')];
-    for (const it of items) {
-      const d = display(it);
-      const data = it.kind === 'custom'
-        ? [it.target, it.service, d.label, ...customMetricExport(it, it.dataRequired ? d.sub : it.detail || 'URL opened successfully'), it.url]
-        : [
-            it.target,
-            'Index check',
-            d.label,
-            '',
-            '',
-            '',
-            'Indexed results',
-            it.state === 'indexed' ? (it.total ?? (it.count != null ? `${it.count}${it.more ? '+' : ''}` : '')) : it.state === 'none' ? 0 : '',
-            `https://${it.target}`,
-          ];
-      lines.push(data.join('\t'));
+    const table = customExportTable(items);
+    if (!table.fields.length) {
+      toast('Select at least one export field first');
+      return;
     }
+    const lines = [table.fields.map(({ label }) => label).join('\t')];
+    for (const row of table.rows) lines.push(row.join('\t'));
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
     } catch {
@@ -728,7 +827,7 @@ async function copyResults() {
       document.execCommand('copy');
       ta.remove();
     }
-    toast(`Copied ${plural(items.length, 'row')}. Paste into Excel or Sheets`);
+    toast(`Copied ${plural(table.groups.length, 'domain row')}. Paste into Excel or Sheets`);
     return;
   }
   const lines = [['Site', 'Status', 'Results', 'Engine'].join('\t')];
@@ -754,54 +853,23 @@ async function copyResults() {
 function exportExcel() {
   const items = visibleItems();
   if (!items.length) return;
-  globalThis.VefogixUsage.track('export-xlsx', items.length);
   if (items.some((it) => it.kind === 'custom')) {
-    const rows = items.map((it) => {
-      const d = display(it);
-      if (it.kind === 'custom') {
-        return [
-          it.target,
-          it.service,
-          { v: d.label, style: d.group === 'success' ? 'good' : d.group === 'review' ? 'warn' : 'muted' },
-          ...customMetricExport(it, it.dataRequired ? d.sub : it.detail || 'URL opened successfully'),
-          { v: it.url, href: it.url },
-          it.at ? new Date(it.at).toLocaleString() : '',
-        ];
-      }
-      const count = it.state === 'indexed' ? (it.total ?? (it.count != null ? (it.more ? `${it.count}+` : it.count) : '')) : it.state === 'none' ? 0 : '';
-      return [
-        it.target,
-        'Index check',
-        { v: d.label, style: ({ indexed: 'good', none: 'bad', blocked: 'warn', unknown: 'warn', error: 'bad' })[it.state] },
-        '',
-        '',
-        '',
-        'Indexed results',
-        count,
-        { v: `site:${it.target}`, href: ENGINES[it.engine]?.url(`site:${it.target}`) },
-        it.at ? new Date(it.at).toLocaleString() : '',
-      ];
-    });
+    const table = customExportTable(items, true);
+    if (!table.fields.length) {
+      toast('Select at least one export field first');
+      return;
+    }
+    globalThis.VefogixUsage.track('export-xlsx', table.groups.length);
     const blob = buildXlsx([{
       name: 'Results',
-      columns: [
-        { header: 'Domain', width: 32 },
-        { header: 'Tool', width: 20 },
-        { header: 'Status', width: 16 },
-        { header: 'Visits', width: 16 },
-        { header: 'Unique visitors', width: 18 },
-        { header: 'Page views', width: 16 },
-        { header: 'Other metric', width: 22 },
-        { header: 'Other value / details', width: 38 },
-        { header: 'URL', width: 48 },
-        { header: 'Checked at', width: 20 },
-      ],
-      rows,
+      columns: table.fields.map(({ label, width }) => ({ header: label, width })),
+      rows: table.rows,
     }]);
     download(blob, `site-results_${stamp()}.xlsx`);
-    toast(`Saved ${plural(items.length, 'row')} to Excel`);
+    toast(`Saved ${plural(table.groups.length, 'domain row')} to Excel`);
     return;
   }
+  globalThis.VefogixUsage.track('export-xlsx', items.length);
   const style = { indexed: 'good', none: 'bad', blocked: 'warn', unknown: 'warn', error: 'bad' };
   const rows = items.map((it) => {
     const d = display(it);
@@ -908,6 +976,15 @@ function bind() {
     filter = b.dataset.filter;
     renderResults();
   });
+  $('exportFieldOptions').addEventListener('click', (e) => {
+    const button = e.target.closest('button[data-export-selection]');
+    if (!button) return;
+    selectedCustomExportFieldKeys = button.dataset.exportSelection === 'all'
+      ? new Set(CUSTOM_EXPORT_FIELDS.map(({ key }) => key))
+      : new Set();
+    renderExportFields();
+    saveCustomExportFields();
+  });
 
   $('results').addEventListener('click', (e) => {
     const li = e.target.closest('.res');
@@ -967,14 +1044,28 @@ function bind() {
 
 async function init() {
   const [local, session, win] = await Promise.all([
-    chrome.storage.local.get(['settings', 'draft', 'optionsOpen', 'toolMode', 'customUrls']),
+    chrome.storage.local.get([
+      'settings', 'draft', 'optionsOpen', 'toolMode', 'customUrls',
+      'customExportFields', 'customExportFieldsVersion',
+    ]),
     chrome.storage.session.get('results'),
     chrome.windows.getCurrent(),
   ]);
   settings = withDefaults(local.settings);
   toolMode = local.toolMode === 'custom' ? 'custom' : 'index';
-  const customUrlsText = typeof local.customUrls === 'string' ? local.customUrls : DEFAULT_CUSTOM_URLS.join('\n');
+  const customUrlsText = storedCustomUrls(local.customUrls);
   $('customUrls').value = customUrlsText;
+  const validFieldKeys = new Set(CUSTOM_EXPORT_FIELDS.map(({ key }) => key));
+  const savedFields = Array.isArray(local.customExportFields)
+    ? local.customExportFields.filter((key) => validFieldKeys.has(key))
+    : null;
+  const legacyMetricKeys = new Set(CUSTOM_METRIC_COLUMNS.map(({ key }) => key));
+  selectedCustomExportFieldKeys = local.customExportFieldsVersion === CUSTOM_EXPORT_FIELDS_VERSION
+    ? new Set(savedFields || CUSTOM_EXPORT_FIELDS.map(({ key }) => key))
+    : new Set([
+      ...CUSTOM_EXPORT_FIELDS.filter(({ key }) => !legacyMetricKeys.has(key)).map(({ key }) => key),
+      ...(savedFields || [...legacyMetricKeys]),
+    ]);
   try {
     customTemplates = parseCustomUrlTemplates(customUrlsText);
   } catch (e) {

@@ -17,13 +17,20 @@
 
   const metricLabels = [
     { key: 'visits', label: 'Visits' },
+    { key: 'visits', label: 'Est. visits' },
+    { key: 'visits', label: 'Estimated visits' },
     { key: 'uniqueVisitors', label: 'Unique visitors' },
     { key: 'pageViews', label: 'Page views' },
     { key: 'organicTraffic', label: 'Organic traffic' },
   ];
-  const maxWaitAt = Date.now() + 8000;
+  let maxWaitAt = 0;
+  const readyDeadline = Date.now() + 5000;
   let finished = false;
+  let started = false;
+  let submitted = false;
   let settleTimer;
+  let settleSignature = '';
+  let readyTimer;
 
   function normalizeLabel(value) {
     return value
@@ -41,7 +48,12 @@
   }
 
   function scan() {
-    const lines = (document.body?.innerText || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const report = [...document.querySelectorAll('[role="dialog"], dialog')].find((dialog) => {
+      const text = dialog.innerText || '';
+      return /(?:est\.\s*)?visits/i.test(text) && /unique visitors/i.test(text) && /page views/i.test(text);
+    });
+    if (!report) return {};
+    const lines = (report.innerText || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     const metrics = {};
     for (let i = 0; i < lines.length; i++) {
       const colonInline = lines[i].match(/^(.+?)\s*:\s*(.+)$/);
@@ -55,6 +67,17 @@
         const value = metricValue(candidate);
         if (value) {
           metrics[spec.key] = value;
+          break;
+        }
+      }
+    }
+    if (!metrics.organicTraffic) {
+      for (const row of document.querySelectorAll('table tr')) {
+        const cells = row.querySelectorAll('td');
+        if (cells.length < 2 || normalizeLabel(cells[0].innerText || cells[0].textContent) !== 'organic search') continue;
+        const value = metricValue(cells[1].innerText || cells[1].textContent || '');
+        if (value) {
+          metrics.organicTraffic = value;
           break;
         }
       }
@@ -75,18 +98,54 @@
   function check() {
     const metrics = scan();
     if (Object.keys(metrics).length) {
-      if (Object.keys(metrics).length >= 3) finish(metrics);
+      if (metrics.visits && metrics.uniqueVisitors && metrics.pageViews && metrics.organicTraffic) finish(metrics);
       else {
-        clearTimeout(settleTimer);
-        settleTimer = setTimeout(() => finish(scan()), 600);
+        const signature = JSON.stringify(metrics);
+        if (signature !== settleSignature) {
+          settleSignature = signature;
+          clearTimeout(settleTimer);
+          settleTimer = setTimeout(() => {
+            const latest = scan();
+            if (latest.visits && latest.uniqueVisitors && latest.pageViews && latest.organicTraffic) finish(latest);
+            else send(latest);
+          }, 600);
+        }
       }
-    } else if (Date.now() >= maxWaitAt) {
+      if (Date.now() >= maxWaitAt) finish(metrics);
+      return;
+    }
+    if (!submitted) {
+      const submit = [...document.querySelectorAll('button')].find((button) => /check traffic/i.test(button.innerText || ''));
+      if (submit) {
+        submitted = true;
+        submit.click();
+      }
+    }
+    if (Date.now() >= maxWaitAt) {
       finish(null);
     }
   }
 
+  async function start() {
+    let response;
+    try {
+      response = await chrome.runtime.sendMessage({ type: 'custom-traffic-ready', domain });
+    } catch {
+      response = null;
+    }
+    if (!response?.ok || !response.result) {
+      if (!started && Date.now() < readyDeadline) readyTimer = setTimeout(start, 250);
+      return;
+    }
+
+    started = true;
+    maxWaitAt = Date.now() + 30000;
+    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    timer = setInterval(check, 250);
+    check();
+  }
+
   const observer = new MutationObserver(check);
-  observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-  const timer = setInterval(check, 250);
-  check();
+  let timer;
+  start();
 })();

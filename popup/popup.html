@@ -143,7 +143,7 @@
           </div>
           <label class="row-text custom-url-label" for="customUrls">Default URL templates</label>
           <small class="custom-url-help">Use {domain} anywhere. Optional: {searchEngine} becomes www.google.com or www.bing.com. One template per line.</small>
-          <small class="custom-url-help">Results records opened URLs as success. Ahrefs traffic is read only when the page shows an estimate; allow Ahrefs access when prompted.</small>
+          <small class="custom-url-help">Results reads visible Moz DA/PA/Spam Score and Ahrefs DR/traffic when available. Provider limits, sign-in, or consent screens can prevent metric capture; other URLs still report as opened.</small>
           <textarea id="customUrls" class="custom-urls" spellcheck="false" autocomplete="off"></textarea>
           <div class="custom-url-actions">
             <button id="resetCustomUrls" type="button" class="btn-sm">Use defaults</button>
@@ -157,6 +157,14 @@
     <!-- RESULTS -->
     <main id="view-results" class="view" hidden>
       <div id="banner" class="banner" hidden></div>
+      <details id="exportFields" class="export-fields" hidden>
+        <summary>
+          <span class="opt-title">Export fields</span>
+          <span id="exportFieldSummary" class="opt-summary"></span>
+          <svg class="chev"><use href="#i-chev"/></svg>
+        </summary>
+        <div id="exportFieldOptions" class="export-field-options"></div>
+      </details>
       <div id="filters" class="filters" role="tablist"></div>
       <ul id="results" class="results"></ul>
       <div id="empty" class="empty" hidden>

@@ -75,15 +75,22 @@ Options: Google or Bing, remove `www.`, root domain only, tab groups, new window
 Use the tool picker to switch between **Indexing checker** and **Open custom URLs**. In custom URL
 mode, each valid domain opens once in every saved template. Templates can place `{domain}` in any
 part of an HTTP(S) URL; optionally, `{searchEngine}` becomes `www.google.com` or `www.bing.com`.
-Edit templates and custom-tool settings under **Options** and save. The default templates open the
-Vefogix publisher sites search and Ahrefs Traffic Checker. Batches are limited to 500 tabs and
+Edit templates and custom-tool settings under **Options** and save. The default templates open Moz
+Domain Analysis, Ahrefs Website Authority Checker, and Ahrefs Traffic Checker. Add the Vefogix
+publisher sites URL yourself if you need it. Batches are limited to 500 tabs and
 require confirmation above 30 tabs. A longer tab delay lowers the safe batch limit to keep one
 background run from staying active too long. Custom-tool options include Google/Bing, tab grouping,
 a new window, Google's captcha helper, and delay between tabs.
-Custom URL runs now appear in **Results**: successfully opened pages show **Success**, and Ahrefs
-shows visible traffic metrics (Visits, Unique visitors, Page views) when available. Ahrefs may
-require sign-in or a Traffic Explorer plan; when no data is shown, the row reports that instead of
-inventing a value. Excel and Copy include the URL and extracted metrics.
+Custom URL runs now appear in **Results**. Moz can provide DA, homepage PA, Spam Score, linking
+root domains, and ranking keywords; Ahrefs can provide DR, backlinks, linking websites, and traffic
+metrics when those values are visible on the page. Other URLs report **Success** when opened.
+Providers may limit free reports or require sign-in, consent, or a plan; unavailable values are not
+invented. Allow Moz/Ahrefs page access when prompted so the extension can read visible metrics.
+The Results tab lets you select any of the 20 export fields for Excel and Copy; all are selected
+by default and the selection is remembered. Custom URL results are grouped into one row per domain.
+Repeated metric values are deduplicated numerically; one or two distinct values use the maximum,
+and three or more use the median (the upper middle value when the count is even). Other grouped
+fields combine distinct values, while **Checked at** shows the latest check time.
 
 ## Good to know
 
@@ -108,7 +115,7 @@ inventing a value. Excel and Copy include the URL and extracted metrics.
 - **Privacy:** audit results and lists are stored in your browser. Audit requests go to sites you
   check, domain registries, Google public DNS / Cloudflare DNS, Google or Bing search, and the
   Wayback Machine if you turn on history. The custom URL tool opens the templates you configure
-  (the defaults include Vefogix and Ahrefs).
+  (the defaults include Moz and Ahrefs; Vefogix is not included).
 - **Usage telemetry:** usage events (such as opening or exporting), timestamps, item counts when
   available, the extension ID/version, a random install ID, and your Chrome profile email when
   available are sent to Vefogix Studio at
@@ -122,6 +129,8 @@ manifest.json          Extension manifest (MV3)
 background.js          site: tab queue, tab groups, context menus, shortcuts, dashboard opener
 content/serp.js        Reads Google/Bing result pages (indexed / not indexed / captcha / count)
 content/traffic.js     Reads visible Ahrefs traffic metrics on the traffic-checker page
+content/moz-metrics.js Reads visible Moz Domain Analysis metrics
+content/ahrefs-authority.js Submits the Ahrefs authority checker and reads its visible report
 lib/parse.js           Domain/URL cleaning and site: query building
 lib/custom-urls.js     Validated URL templates for the custom URL tool
 lib/domain.js          Registrable domain (co.uk, co.in…) and hosted-platform helpers

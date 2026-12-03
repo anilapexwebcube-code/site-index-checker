@@ -43,6 +43,24 @@
       ],
       "all_frames": true,
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://moz.com/domain-analysis*"
+      ],
+      "js": [
+        "content/moz-metrics.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://ahrefs.com/website-authority-checker*"
+      ],
+      "js": [
+        "content/ahrefs-authority.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "commands": {

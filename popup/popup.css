@@ -333,6 +333,45 @@ label.row { cursor: pointer; }
 .filters button[aria-selected="true"] b { color: var(--bg); }
 .filters .dot { width: 7px; height: 7px; }
 
+.export-fields {
+  flex: none;
+  background: var(--surface);
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
+}
+.export-fields summary {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 11px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.export-fields summary::-webkit-details-marker { display: none; }
+.export-fields[open] .chev { transform: rotate(180deg); }
+.export-field-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 12px;
+  padding: 8px 11px 11px;
+  border-top: 1px solid var(--border);
+}
+.export-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.export-field input { margin: 0; accent-color: var(--accent); }
+.export-field-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  grid-column: 1 / -1;
+}
+
 .results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .res {
   display: flex; align-items: center; gap: 10px;

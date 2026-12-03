@@ -2,7 +2,8 @@
 // The popup only sends commands; the queue keeps running after the popup closes.
 
 import { MAX_ITEMS, parseList, searchUrl, siteQuery, tabTarget, toTarget, withDefaults } from './lib/parse.js';
-import { DEFAULT_CUSTOM_URLS, buildCustomUrls, customTabLimit, isAhrefsTrafficUrl, parseCustomUrlTemplates } from './lib/custom-urls.js';
+import { buildCustomUrls, customDataProvider, customTabLimit, parseCustomUrlTemplates, storedCustomUrls } from './lib/custom-urls.js';
+import { mergeCustomMetrics } from './lib/custom-metrics.js';
 import './lib/vefogix-usage.js';   // usage only (a check ran, how many - never the sites) → Vefogix Studio
 
 globalThis.VefogixUsage.init('index-checker');
@@ -49,6 +50,29 @@ async function getSettings() {
 
 const findItem = (s, id) => s.items.find((i) => i.id === id);
 const fresh = { count: null, total: null, more: false };
+const CUSTOM_DATA_LABELS = {
+  'ahrefs-traffic': 'Ahrefs traffic',
+  'ahrefs-authority': 'Ahrefs authority',
+  'moz-domain-analysis': 'Moz metrics',
+};
+const CUSTOM_METRIC_KEYS = {
+  'ahrefs-traffic': ['visits', 'uniqueVisitors', 'pageViews', 'organicTraffic'],
+  'ahrefs-authority': ['domainRating', 'backlinks', 'linkingWebsites'],
+  'moz-domain-analysis': ['domainAuthority', 'pageAuthority', 'spamScore', 'linkingRootDomains', 'rankingKeywords'],
+};
+
+function customDataPermission(provider) {
+  if (provider?.startsWith('ahrefs-')) return 'https://*.ahrefs.com/*';
+  if (provider === 'moz-domain-analysis') return 'https://moz.com/*';
+  return null;
+}
+
+async function canReadCustomData(provider) {
+  const origin = customDataPermission(provider);
+  return origin ? chrome.permissions.contains({ origins: [origin] }).catch(() => false) : false;
+}
+
+const customDataProviderOf = (item) => item.dataProvider || customDataProvider(item.url);
 
 /** Progress of the current run, for the popup's bar. Starts over when the queue was idle. */
 function addProgress(s, n) {
@@ -218,7 +242,7 @@ async function openCustomUrls(msg) {
   if (domains.some((domain) => !domain)) throw new Error('One or more domains are invalid.');
   const uniqueDomains = [...new Set(domains)];
   const stored = (await chrome.storage.local.get('customUrls')).customUrls;
-  const templates = parseCustomUrlTemplates(typeof stored === 'string' ? stored : DEFAULT_CUSTOM_URLS.join('\n'));
+  const templates = parseCustomUrlTemplates(storedCustomUrls(stored));
   const { engine, group, newWindow, buster, delay } = await getSettings();
   const urls = buildCustomUrls(uniqueDomains, templates, engine);
   const limit = customTabLimit(delay);
@@ -226,19 +250,23 @@ async function openCustomUrls(msg) {
     throw new Error(`This batch exceeds the ${limit}-tab limit for the selected delay. Reduce domains/templates or shorten the delay.`);
   }
 
-  const canReadAhrefs = urls.some(isAhrefsTrafficUrl)
-    ? await chrome.permissions.contains({ origins: ['https://*.ahrefs.com/*'] }).catch(() => false)
-    : false;
+  const providers = urls.map(customDataProvider);
+  const providerAccess = new Map(
+    await Promise.all(
+      [...new Set(providers.filter(Boolean))].map(async (provider) => [provider, await canReadCustomData(provider)])
+    )
+  );
   const items = urls.map((url, index) => {
     const domain = uniqueDomains[Math.floor(index / templates.length)];
     const service = new URL(url).hostname.replace(/^www\./, '');
+    const dataProvider = providers[index];
     return {
       id: crypto.randomUUID(),
       kind: 'custom',
       target: domain,
       service,
       url,
-      dataRequired: isAhrefsTrafficUrl(url),
+      dataProvider,
       state: 'opening',
       tabId: null,
       at: Date.now(),
@@ -276,13 +304,15 @@ async function openCustomUrls(msg) {
     await update((s) => {
       const current = findItem(s, item.id);
       if (!current) return false;
+      const provider = customDataProviderOf(current);
+      const canRead = providerAccess.get(provider);
       Object.assign(current, {
         tabId: tab.id,
-        state: current.dataRequired ? (canReadAhrefs ? 'loading' : 'unavailable') : 'success',
-        detail: current.dataRequired
-          ? canReadAhrefs
-            ? 'Waiting for Ahrefs traffic data…'
-            : 'Opened; allow Ahrefs access to read traffic data.'
+        state: provider ? (canRead ? 'loading' : 'unavailable') : 'success',
+        detail: provider
+          ? canRead
+            ? `Waiting for ${CUSTOM_DATA_LABELS[provider]}…`
+            : `Opened; allow ${CUSTOM_DATA_LABELS[provider]} access to read metrics.`
           : 'URL opened successfully',
         metrics: null,
         metric: null,
@@ -339,8 +369,8 @@ async function openCustomUrls(msg) {
       });
     }
   }
-  if (items.some((item) => item.dataRequired) && !canReadAhrefs) {
-    addWarning('Ahrefs traffic extraction needs permission to read the Ahrefs page; its URLs were still opened.');
+  for (const [provider, canRead] of providerAccess) {
+    if (!canRead) addWarning(`${CUSTOM_DATA_LABELS[provider]} extraction needs page access; its URLs were still opened.`);
   }
   for (const [windowId, tabIds] of tabsToGroup) {
     try {
@@ -405,18 +435,17 @@ async function focusItem(id) {
   }
   if (it.kind === 'custom') {
     const tab = await chrome.tabs.create({ url: it.url, active: true });
-    const canRead = it.dataRequired
-      ? await chrome.permissions.contains({ origins: ['https://*.ahrefs.com/*'] }).catch(() => false)
-      : false;
+    const provider = customDataProviderOf(it);
+    const canRead = provider ? await canReadCustomData(provider) : false;
     await update((s) => {
       const current = findItem(s, id);
       if (current) Object.assign(current, {
         tabId: tab.id,
-        state: current.dataRequired ? (canRead ? 'loading' : 'unavailable') : 'success',
-        detail: current.dataRequired
+        state: provider ? (canRead ? 'loading' : 'unavailable') : 'success',
+        detail: provider
           ? canRead
-            ? 'Waiting for Ahrefs traffic data…'
-            : 'Opened; allow Ahrefs access to read traffic data.'
+            ? `Waiting for ${CUSTOM_DATA_LABELS[provider]}…`
+            : `Opened; allow ${CUSTOM_DATA_LABELS[provider]} access to read metrics.`
           : 'URL opened successfully',
         metrics: null,
         metric: null,
@@ -433,9 +462,8 @@ async function recheck(id) {
   const it = findItem(await load(), id);
   if (!it) return;
   if (it.kind === 'custom') {
-    const canRead = it.dataRequired
-      ? await chrome.permissions.contains({ origins: ['https://*.ahrefs.com/*'] }).catch(() => false)
-      : false;
+    const provider = customDataProviderOf(it);
+    const canRead = provider ? await canReadCustomData(provider) : false;
     try {
       const tab = it.tabId != null
         ? await chrome.tabs.update(it.tabId, { url: it.url })
@@ -444,11 +472,11 @@ async function recheck(id) {
         const current = findItem(s, id);
         if (current) Object.assign(current, {
           tabId: tab.id,
-          state: current.dataRequired ? (canRead ? 'loading' : 'unavailable') : 'success',
-          detail: current.dataRequired
+          state: provider ? (canRead ? 'loading' : 'unavailable') : 'success',
+          detail: provider
             ? canRead
-              ? 'Waiting for Ahrefs traffic data…'
-              : 'Opened; allow Ahrefs access to read traffic data.'
+              ? `Waiting for ${CUSTOM_DATA_LABELS[provider]}…`
+              : `Opened; allow ${CUSTOM_DATA_LABELS[provider]} access to read metrics.`
             : 'URL opened successfully',
           metrics: null,
           metric: null,
@@ -459,7 +487,14 @@ async function recheck(id) {
     } catch (e) {
       await update((s) => {
         const current = findItem(s, id);
-        if (current) Object.assign(current, { state: 'error', detail: String(e?.message || e), at: Date.now() });
+        if (current) Object.assign(current, {
+          state: 'error',
+          detail: String(e?.message || e),
+          metrics: null,
+          metric: null,
+          value: null,
+          at: Date.now(),
+        });
       });
     }
     return;
@@ -479,41 +514,132 @@ async function recheck(id) {
   await enqueue([{ target: it.target, via: { active: false } }]);
 }
 
-async function onCustomTraffic(msg, tab) {
-  if (tab?.id == null || !/^https:\/\/([a-z\d-]+\.)*ahrefs\.com\//i.test(msg.url || '')) return false;
-  return update((s) => {
-    const item = s.items.find((candidate) => candidate.kind === 'custom' && candidate.tabId === tab.id && candidate.dataRequired);
-    if (!item || !['loading', 'unavailable'].includes(item.state)) return false;
-    const reportedDomain = msg.domain ? toTarget(msg.domain, { stripWww: false, domainOnly: true }) : null;
-    if (reportedDomain && reportedDomain.toLowerCase() !== item.target.toLowerCase()) return false;
-    const metrics = {};
-    for (const key of ['visits', 'uniqueVisitors', 'pageViews', 'organicTraffic']) {
-      if (typeof msg.metrics?.[key] === 'string' && msg.metrics[key]) metrics[key] = msg.metrics[key].slice(0, 80);
+function customPageMatches(provider, value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') return false;
+    if (provider === 'moz-domain-analysis') return url.hostname === 'moz.com' && url.pathname.startsWith('/domain-analysis');
+    const ahrefs = url.hostname === 'ahrefs.com' || url.hostname.endsWith('.ahrefs.com');
+    if (!ahrefs) return false;
+    if (provider === 'ahrefs-authority') return url.pathname.startsWith('/website-authority-checker');
+    return provider === 'ahrefs-traffic' && url.pathname.startsWith('/traffic-checker');
+  } catch {
+    return false;
+  }
+}
+
+function primaryCustomMetric(provider, metrics) {
+  const keys = {
+    'ahrefs-traffic': ['visits', 'organicTraffic', 'uniqueVisitors', 'pageViews'],
+    'ahrefs-authority': ['domainRating', 'backlinks', 'linkingWebsites'],
+    'moz-domain-analysis': ['domainAuthority', 'pageAuthority', 'spamScore', 'linkingRootDomains', 'rankingKeywords'],
+  }[provider] || [];
+  const labels = {
+    visits: 'Visits',
+    organicTraffic: 'Organic traffic',
+    uniqueVisitors: 'Unique visitors',
+    pageViews: 'Page views',
+    domainRating: 'DR',
+    domainAuthority: 'DA',
+    pageAuthority: 'PA (home)',
+    spamScore: 'Spam Score',
+    backlinks: 'Backlinks',
+    linkingWebsites: 'Linking websites',
+    linkingRootDomains: 'Linking root domains',
+    rankingKeywords: 'Ranking keywords',
+  };
+  const key = keys.find((candidate) => metrics[candidate]);
+  return key ? { metric: labels[key], value: metrics[key] } : null;
+}
+
+async function onCustomMetrics(msg, tab, senderUrl, provider, allowAhrefsRedirect = false) {
+  let validPage = customPageMatches(provider, senderUrl);
+  if (!validPage && allowAhrefsRedirect && provider === 'ahrefs-traffic' && !msg.metrics) {
+    try {
+      const url = new URL(senderUrl);
+      validPage = url.protocol === 'https:' && (url.hostname === 'ahrefs.com' || url.hostname.endsWith('.ahrefs.com'));
+    } catch {
+      validPage = false;
     }
-    if (Object.keys(metrics).length || (msg.metric && msg.value)) {
-      const primary = metrics.visits
-        ? { metric: 'Visits', value: metrics.visits }
-        : metrics.organicTraffic
-          ? { metric: 'Organic traffic', value: metrics.organicTraffic }
-          : metrics.uniqueVisitors
-            ? { metric: 'Unique visitors', value: metrics.uniqueVisitors }
-            : metrics.pageViews
-              ? { metric: 'Page views', value: metrics.pageViews }
-              : { metric: String(msg.metric).slice(0, 80), value: String(msg.value).slice(0, 80) };
+  }
+  if (tab?.id == null || !validPage) return false;
+  return update((s) => {
+    const item = s.items.find((candidate) => {
+      return candidate.kind === 'custom' && candidate.tabId === tab.id && customDataProviderOf(candidate) === provider;
+    });
+    if (!item || !['loading', 'unavailable', 'success'].includes(item.state)) return false;
+    const reportedDomain = msg.domain ? toTarget(msg.domain, { stripWww: false, domainOnly: true }) : null;
+    if (msg.domain && (!reportedDomain || reportedDomain.toLowerCase() !== item.target.toLowerCase())) return false;
+    const metrics = mergeCustomMetrics(item.metrics, msg.metrics, CUSTOM_METRIC_KEYS[provider] || []);
+    if (provider === 'ahrefs-traffic' && !Object.keys(metrics).length && typeof msg.metric === 'string' && typeof msg.value === 'string') {
+      const legacyKey = {
+        Visits: 'visits',
+        'Unique visitors': 'uniqueVisitors',
+        'Page views': 'pageViews',
+        'Organic traffic': 'organicTraffic',
+      }[msg.metric];
+      if (legacyKey && /^\d[\d,.]*\s*[KMB]?$/i.test(msg.value.trim())) metrics[legacyKey] = msg.value.trim().slice(0, 40);
+    }
+    const primary = primaryCustomMetric(provider, metrics);
+    if (primary) {
       Object.assign(item, {
         state: 'success',
-        metrics: Object.keys(metrics).length ? metrics : null,
+        metrics,
         ...primary,
-        detail: 'Traffic data read from Ahrefs',
+        detail: `${CUSTOM_DATA_LABELS[provider]} data read`,
         at: Date.now(),
       });
     } else {
       Object.assign(item, {
         state: 'unavailable',
-        detail: String(msg.reason || 'Ahrefs did not show a traffic estimate.').slice(0, 180),
+        detail: String(msg.reason || `${CUSTOM_DATA_LABELS[provider]} did not show readable metrics.`).slice(0, 180),
+        metrics: null,
+        metric: null,
+        value: null,
         at: Date.now(),
       });
     }
+  });
+}
+
+async function onCustomTraffic(msg, tab) {
+  let url;
+  try {
+    url = new URL(msg.url || '');
+  } catch {
+    return false;
+  }
+  const ahrefs = url.protocol === 'https:' && (url.hostname === 'ahrefs.com' || url.hostname.endsWith('.ahrefs.com'));
+  if (!ahrefs) return false;
+  if (msg.metrics && !url.pathname.startsWith('/traffic-checker')) return false;
+  return onCustomMetrics(msg, tab, msg.url, 'ahrefs-traffic', true);
+}
+
+async function customAuthorityReady(msg, sender) {
+  const tabId = sender.tab?.id;
+  if (tabId == null || !customPageMatches('ahrefs-authority', sender.url || '')) return false;
+  return update((s) => {
+    const item = s.items.find((candidate) => {
+      return candidate.kind === 'custom' && candidate.tabId === tabId && customDataProviderOf(candidate) === 'ahrefs-authority';
+    });
+    if (!item || item.state !== 'loading') return false;
+    const reportedDomain = msg.domain ? toTarget(msg.domain, { stripWww: false, domainOnly: true }) : null;
+    if (msg.domain && (!reportedDomain || reportedDomain.toLowerCase() !== item.target.toLowerCase())) return false;
+    return true;
+  });
+}
+
+async function customTrafficReady(msg, sender) {
+  const tabId = sender.tab?.id;
+  if (tabId == null || !customPageMatches('ahrefs-traffic', sender.url || '')) return false;
+  return update((s) => {
+    const item = s.items.find((candidate) => {
+      return candidate.kind === 'custom' && candidate.tabId === tabId && customDataProviderOf(candidate) === 'ahrefs-traffic';
+    });
+    if (!item || item.state !== 'loading') return false;
+    const reportedDomain = msg.domain ? toTarget(msg.domain, { stripWww: false, domainOnly: true }) : null;
+    if (msg.domain && (!reportedDomain || reportedDomain.toLowerCase() !== item.target.toLowerCase())) return false;
+    return true;
   });
 }
 
@@ -711,6 +837,9 @@ async function trustedClick(tabId, x, y) {
 const handlers = {
   serp: (msg, sender) => onSerpResult(msg, sender.tab),
   'custom-traffic': (msg, sender) => onCustomTraffic({ ...msg, url: sender.url }, sender.tab),
+  'custom-seo-metrics': (msg, sender) => onCustomMetrics(msg, sender.tab, sender.url, msg.provider),
+  'custom-traffic-ready': (msg, sender) => customTrafficReady(msg, sender),
+  'custom-authority-ready': (msg, sender) => customAuthorityReady(msg, sender),
   captcha: (msg, sender) => onCaptcha(msg, sender),
   // the site audit's own Google tab: Buster may solve its captcha too
   'captcha-watch': async (msg, sender) => {
