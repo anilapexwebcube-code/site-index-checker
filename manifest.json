@@ -33,6 +33,16 @@
         "content/serp.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.ahrefs.com/*"
+      ],
+      "js": [
+        "content/traffic.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
     }
   ],
   "commands": {

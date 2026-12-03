@@ -2,6 +2,7 @@
 // The popup only sends commands; the queue keeps running after the popup closes.
 
 import { MAX_ITEMS, parseList, searchUrl, siteQuery, tabTarget, toTarget, withDefaults } from './lib/parse.js';
+import { DEFAULT_CUSTOM_URLS, buildCustomUrls, customTabLimit, isAhrefsTrafficUrl, parseCustomUrlTemplates } from './lib/custom-urls.js';
 import './lib/vefogix-usage.js';   // usage only (a check ran, how many - never the sites) → Vefogix Studio
 
 globalThis.VefogixUsage.init('index-checker');
@@ -209,6 +210,149 @@ async function openTargets(targets, { windowId } = {}) {
   return enqueue(targets.map((target) => ({ target, via })));
 }
 
+async function openCustomUrls(msg) {
+  if (!Array.isArray(msg.domains) || !msg.domains.length || msg.domains.length > MAX_ITEMS) {
+    throw new Error(`Provide between 1 and ${MAX_ITEMS} valid domains.`);
+  }
+  const domains = msg.domains.map((value) => toTarget(value, { stripWww: false, domainOnly: true }));
+  if (domains.some((domain) => !domain)) throw new Error('One or more domains are invalid.');
+  const uniqueDomains = [...new Set(domains)];
+  const stored = (await chrome.storage.local.get('customUrls')).customUrls;
+  const templates = parseCustomUrlTemplates(typeof stored === 'string' ? stored : DEFAULT_CUSTOM_URLS.join('\n'));
+  const { engine, group, newWindow, buster, delay } = await getSettings();
+  const urls = buildCustomUrls(uniqueDomains, templates, engine);
+  const limit = customTabLimit(delay);
+  if (urls.length > limit) {
+    throw new Error(`This batch exceeds the ${limit}-tab limit for the selected delay. Reduce domains/templates or shorten the delay.`);
+  }
+
+  const canReadAhrefs = urls.some(isAhrefsTrafficUrl)
+    ? await chrome.permissions.contains({ origins: ['https://*.ahrefs.com/*'] }).catch(() => false)
+    : false;
+  const items = urls.map((url, index) => {
+    const domain = uniqueDomains[Math.floor(index / templates.length)];
+    const service = new URL(url).hostname.replace(/^www\./, '');
+    return {
+      id: crypto.randomUUID(),
+      kind: 'custom',
+      target: domain,
+      service,
+      url,
+      dataRequired: isAhrefsTrafficUrl(url),
+      state: 'opening',
+      tabId: null,
+      at: Date.now(),
+    };
+  });
+  await update((s) => {
+    s.items = [...items, ...s.items].slice(0, MAX_RESULTS);
+  });
+
+  let opened = 0;
+  let destinationWindowId = msg.windowId;
+  const tabsToGroup = new Map();
+  const errors = [];
+  const warnings = [];
+  const addWarning = (message) => {
+    if (warnings.length < 3) warnings.push(message);
+  };
+  const create = async (url, targetWindowId) =>
+    chrome.tabs.create({ url, active: false, ...(Number.isInteger(targetWindowId) ? { windowId: targetWindowId } : {}) });
+  const trackTab = async (tab) => {
+    if (buster) {
+      try {
+        await watchCaptchaTab(tab.id);
+      } catch (e) {
+        addWarning(`Captcha monitoring unavailable: ${String(e?.message || e).slice(0, 100)}`);
+      }
+    }
+    if (group) {
+      const tabIds = tabsToGroup.get(tab.windowId) || [];
+      tabIds.push(tab.id);
+      tabsToGroup.set(tab.windowId, tabIds);
+    }
+  };
+  const markOpened = async (item, tab) => {
+    await update((s) => {
+      const current = findItem(s, item.id);
+      if (!current) return false;
+      Object.assign(current, {
+        tabId: tab.id,
+        state: current.dataRequired ? (canReadAhrefs ? 'loading' : 'unavailable') : 'success',
+        detail: current.dataRequired
+          ? canReadAhrefs
+            ? 'Waiting for Ahrefs traffic data…'
+            : 'Opened; allow Ahrefs access to read traffic data.'
+          : 'URL opened successfully',
+        metrics: null,
+        metric: null,
+        value: null,
+        at: Date.now(),
+      });
+    });
+  };
+  let firstUrlIndex = 0;
+
+  if (newWindow) {
+    try {
+      const win = await chrome.windows.create({ url: urls[0], focused: true });
+      const tab = win.tabs?.[0] || (await chrome.tabs.query({ windowId: win.id }))[0];
+      if (!tab?.id) throw new Error('The new window did not return its first tab.');
+      destinationWindowId = win.id;
+      opened++;
+      firstUrlIndex = 1;
+      await markOpened(items[0], tab);
+      await trackTab(tab);
+    } catch (e) {
+      addWarning(`Could not create a new window; using the current window. ${String(e?.message || e).slice(0, 100)}`);
+    }
+  }
+
+  for (let i = firstUrlIndex; i < urls.length; i++) {
+    if (delay && i > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+    const url = urls[i];
+    let tab = null;
+    let failureReason = '';
+    try {
+      tab = await create(url, destinationWindowId);
+    } catch (e) {
+      failureReason = String(e?.message || e).slice(0, 160);
+      if (Number.isInteger(destinationWindowId)) {
+        try {
+          tab = await create(url);
+          if (tab) addWarning('A tab could not be placed in the selected window; it was opened in the current window.');
+        } catch (fallbackError) {
+          e = fallbackError;
+          failureReason = String(e?.message || e).slice(0, 160);
+        }
+      }
+      if (!tab && errors.length < 3) errors.push(String(e?.message || e).slice(0, 160));
+    }
+    if (tab) {
+      opened++;
+      await markOpened(items[i], tab);
+      await trackTab(tab);
+    } else {
+      await update((s) => {
+        const current = findItem(s, items[i].id);
+        if (current) Object.assign(current, { state: 'error', detail: failureReason || 'The URL tab could not be opened.', at: Date.now() });
+      });
+    }
+  }
+  if (items.some((item) => item.dataRequired) && !canReadAhrefs) {
+    addWarning('Ahrefs traffic extraction needs permission to read the Ahrefs page; its URLs were still opened.');
+  }
+  for (const [windowId, tabIds] of tabsToGroup) {
+    try {
+      const groupId = await chrome.tabs.group({ tabIds, createProperties: { windowId } });
+      await chrome.tabGroups.update(groupId, { title: 'Custom URLs', color: 'blue' });
+    } catch (e) {
+      addWarning(`Could not group tabs: ${String(e?.message || e).slice(0, 100)}`);
+    }
+  }
+  return { opened, failed: urls.length - opened, total: urls.length, errors, warnings };
+}
+
 /** Reloads tabs in place as site: searches. Duplicates, pinned and non-website tabs are skipped. */
 async function convertTabsIn(scope, windowId) {
   const settings = await getSettings();
@@ -259,12 +403,67 @@ async function focusItem(id) {
       // Tab is gone; reopen below.
     }
   }
+  if (it.kind === 'custom') {
+    const tab = await chrome.tabs.create({ url: it.url, active: true });
+    const canRead = it.dataRequired
+      ? await chrome.permissions.contains({ origins: ['https://*.ahrefs.com/*'] }).catch(() => false)
+      : false;
+    await update((s) => {
+      const current = findItem(s, id);
+      if (current) Object.assign(current, {
+        tabId: tab.id,
+        state: current.dataRequired ? (canRead ? 'loading' : 'unavailable') : 'success',
+        detail: current.dataRequired
+          ? canRead
+            ? 'Waiting for Ahrefs traffic data…'
+            : 'Opened; allow Ahrefs access to read traffic data.'
+          : 'URL opened successfully',
+        metrics: null,
+        metric: null,
+        value: null,
+        at: Date.now(),
+      });
+    });
+    return;
+  }
   await enqueue([{ target: it.target, via: { active: true } }]);
 }
 
 async function recheck(id) {
   const it = findItem(await load(), id);
   if (!it) return;
+  if (it.kind === 'custom') {
+    const canRead = it.dataRequired
+      ? await chrome.permissions.contains({ origins: ['https://*.ahrefs.com/*'] }).catch(() => false)
+      : false;
+    try {
+      const tab = it.tabId != null
+        ? await chrome.tabs.update(it.tabId, { url: it.url })
+        : await chrome.tabs.create({ url: it.url, active: false });
+      await update((s) => {
+        const current = findItem(s, id);
+        if (current) Object.assign(current, {
+          tabId: tab.id,
+          state: current.dataRequired ? (canRead ? 'loading' : 'unavailable') : 'success',
+          detail: current.dataRequired
+            ? canRead
+              ? 'Waiting for Ahrefs traffic data…'
+              : 'Opened; allow Ahrefs access to read traffic data.'
+            : 'URL opened successfully',
+          metrics: null,
+          metric: null,
+          value: null,
+          at: Date.now(),
+        });
+      });
+    } catch (e) {
+      await update((s) => {
+        const current = findItem(s, id);
+        if (current) Object.assign(current, { state: 'error', detail: String(e?.message || e), at: Date.now() });
+      });
+    }
+    return;
+  }
   if (it.tabId != null) {
     try {
       await chrome.tabs.update(it.tabId, { url: searchUrl(it.target, it.engine) });
@@ -278,6 +477,44 @@ async function recheck(id) {
     }
   }
   await enqueue([{ target: it.target, via: { active: false } }]);
+}
+
+async function onCustomTraffic(msg, tab) {
+  if (tab?.id == null || !/^https:\/\/([a-z\d-]+\.)*ahrefs\.com\//i.test(msg.url || '')) return false;
+  return update((s) => {
+    const item = s.items.find((candidate) => candidate.kind === 'custom' && candidate.tabId === tab.id && candidate.dataRequired);
+    if (!item || !['loading', 'unavailable'].includes(item.state)) return false;
+    const reportedDomain = msg.domain ? toTarget(msg.domain, { stripWww: false, domainOnly: true }) : null;
+    if (reportedDomain && reportedDomain.toLowerCase() !== item.target.toLowerCase()) return false;
+    const metrics = {};
+    for (const key of ['visits', 'uniqueVisitors', 'pageViews', 'organicTraffic']) {
+      if (typeof msg.metrics?.[key] === 'string' && msg.metrics[key]) metrics[key] = msg.metrics[key].slice(0, 80);
+    }
+    if (Object.keys(metrics).length || (msg.metric && msg.value)) {
+      const primary = metrics.visits
+        ? { metric: 'Visits', value: metrics.visits }
+        : metrics.organicTraffic
+          ? { metric: 'Organic traffic', value: metrics.organicTraffic }
+          : metrics.uniqueVisitors
+            ? { metric: 'Unique visitors', value: metrics.uniqueVisitors }
+            : metrics.pageViews
+              ? { metric: 'Page views', value: metrics.pageViews }
+              : { metric: String(msg.metric).slice(0, 80), value: String(msg.value).slice(0, 80) };
+      Object.assign(item, {
+        state: 'success',
+        metrics: Object.keys(metrics).length ? metrics : null,
+        ...primary,
+        detail: 'Traffic data read from Ahrefs',
+        at: Date.now(),
+      });
+    } else {
+      Object.assign(item, {
+        state: 'unavailable',
+        detail: String(msg.reason || 'Ahrefs did not show a traffic estimate.').slice(0, 180),
+        at: Date.now(),
+      });
+    }
+  });
 }
 
 async function closeTabs(ids) {
@@ -383,6 +620,12 @@ async function forgetCaptcha(tabId, unwatch = false) {
   await chrome.storage.session.set({ [WATCH]: w });
 }
 
+async function watchCaptchaTab(tabId) {
+  const w = await watchedTabs();
+  w[tabId] = {};
+  await chrome.storage.session.set({ [WATCH]: w });
+}
+
 /** fn(captcha) on this tab's captcha record (a queue item's, else a watched tab's); its result, or null. */
 async function withCaptcha(tabId, fn) {
   let hit = false;
@@ -467,16 +710,16 @@ async function trustedClick(tabId, x, y) {
 
 const handlers = {
   serp: (msg, sender) => onSerpResult(msg, sender.tab),
+  'custom-traffic': (msg, sender) => onCustomTraffic({ ...msg, url: sender.url }, sender.tab),
   captcha: (msg, sender) => onCaptcha(msg, sender),
   // the site audit's own Google tab: Buster may solve its captcha too
   'captcha-watch': async (msg, sender) => {
     if (!sender.url?.startsWith(chrome.runtime.getURL('')) || !Number.isInteger(msg.tabId)) return false;
-    const w = await watchedTabs();
-    w[msg.tabId] = {};
-    await chrome.storage.session.set({ [WATCH]: w });
+    await watchCaptchaTab(msg.tabId);
     return true;
   },
   open: (msg) => openTargets(msg.targets || [], { windowId: msg.windowId }),
+  'open-custom': (msg) => openCustomUrls(msg),
   convert: (msg) => convertTabsIn(msg.scope, msg.windowId),
   stop: () => stop(),
   resume: () => resume(),
@@ -506,7 +749,10 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     for (const it of s.items) {
       if (it.tabId !== tabId) continue;
       it.tabId = null;
-      if (it.state === 'loading') it.state = 'unknown';
+      if (it.kind === 'custom' && it.state === 'loading') {
+        it.state = 'unavailable';
+        it.detail = 'The tab closed before Ahrefs returned traffic data.';
+      } else if (it.state === 'loading') it.state = 'unknown';
       hit = true;
     }
     return hit ? undefined : false;

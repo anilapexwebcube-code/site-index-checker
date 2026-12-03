@@ -77,6 +77,30 @@ body {
   scrollbar-color: var(--border-strong) transparent;
 }
 
+.tool-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--muted);
+}
+.tool-picker button {
+  border: 0;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+.tool-picker button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent-fg);
+  box-shadow: var(--shadow-sm);
+}
+.tool-picker button:hover { color: var(--fg); }
+
 .card {
   background: var(--surface);
   border-radius: var(--radius);
@@ -182,6 +206,7 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent
 .preview li.bad { color: var(--bad); }
 .preview li.bad .q { text-decoration: line-through; text-decoration-color: rgba(220, 38, 38, 0.45); }
 .preview li.bad .tag { flex: none; margin-left: auto; font-family: inherit; font-size: 10px; opacity: 0.8; }
+.preview li.issue { color: var(--warn); }
 .preview li.more { color: var(--fg-faint); font-family: inherit; font-style: italic; }
 
 /* options */
@@ -206,6 +231,17 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent
 .chev { color: var(--fg-faint); transition: transform 0.2s; }
 .options[open] .chev { transform: rotate(180deg); }
 .opt-body { padding: 0 12px 6px; border-top: 1px solid var(--border); }
+.custom-url-label { margin-top: 10px; }
+.custom-url-help { display: block; margin: 3px 0 7px; color: var(--fg-faint); font-size: 11px; }
+textarea.custom-urls {
+  height: 94px;
+  margin-bottom: 7px;
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+.custom-url-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.custom-url-actions button { padding: 6px 10px; }
+
 .row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 9px 0;
@@ -342,6 +378,9 @@ label.row { cursor: pointer; }
 }
 .s-indexed .dot, .dot.s-indexed { background: var(--ok); }
 .s-indexed .badge { background: var(--ok-soft); color: var(--ok); }
+.s-success .dot, .dot.s-success { background: var(--ok); }
+.s-success .badge { background: var(--ok-soft); color: var(--ok); }
+.s-traffic .badge { padding: 3px 10px; font-size: 16px; font-weight: 750; line-height: 22px; letter-spacing: -0.3px; }
 .s-none .dot, .dot.s-none { background: var(--bad); }
 .s-none .badge { background: var(--bad-soft); color: var(--bad); }
 .s-review .dot, .dot.s-review { background: var(--warn); }

@@ -1033,7 +1033,8 @@ function exportCsv(list) {
   const { columns, rows: data } = exportColumns(list);
   const cell = (c) => {
     const v = c && typeof c === 'object' ? c.v : c;
-    const s = v == null ? '' : String(v);
+    const raw = v == null ? '' : String(v);
+    const s = /^[\s\u0000-\u001f]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const text = [columns.map((c) => cell(c.header)).join(','), ...data.map((r) => r.map(cell).join(','))].join('\r\n');
@@ -1162,9 +1163,14 @@ function bind() {
       startRun(list, { onlyIndex: true });
     } else if (act === 'open') {
       if (list.length > 30 && !confirm(`Open ${fmt(list.length)} Google tabs?`)) return;
-      const me = await chrome.tabs.getCurrent();
-      chrome.runtime.sendMessage({ type: 'open', targets: list.slice(0, 500).map((r) => r.domain), windowId: me?.windowId });
-      toast(`Opening ${plural(Math.min(list.length, 500), 'tab')}…`);
+      try {
+        const me = await chrome.tabs.getCurrent();
+        const response = await chrome.runtime.sendMessage({ type: 'open', targets: list.slice(0, 500).map((r) => r.domain), windowId: me?.windowId });
+        if (!response?.ok) throw new Error(response?.error || 'The extension did not respond.');
+        toast(`Opening ${plural(response.result ?? Math.min(list.length, 500), 'tab')}…`);
+      } catch (e) {
+        toast(`Could not open site searches: ${e.message}`);
+      }
     } else if (act === 'remove') {
       if (!confirm(`Remove ${plural(list.length, 'site')} from the list?`)) return;
       const gone = new Set(list.map((r) => r.id));

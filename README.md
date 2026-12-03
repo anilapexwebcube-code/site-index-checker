@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-# site-index-checker-extension
-Bulk Indexing checker Extension tool.
-=======
 # Index Checker – site: Search & Publisher Site Audit (Chrome extension)
 
 Two tools in one extension:
@@ -65,6 +61,8 @@ everything or just the current filtered view.
 
 - Paste domains or URLs. `https://www.example.com/blog/?utm=1` becomes `site:example.com/blog`.
   Duplicates and invalid entries are skipped, and a preview shows exactly what will be searched.
+- Likely typos such as spaces around dots or repeated dots show a suggested domain in the preview;
+  invalid entries continue to be skipped.
 - **Open N tabs** (`Ctrl+Enter`). More than 30 asks for confirmation.
 - **This tab / All tabs**: reload open pages as `site:` searches (pinned tabs are skipped).
   `Alt+Shift+S` does it for the current tab; `Alt+Shift+I` opens the popup.
@@ -73,6 +71,19 @@ everything or just the current filtered view.
 - Right-click menu: *Check indexing – this page / whole domain / this link / selected domains*.
 
 Options: Google or Bing, remove `www.`, root domain only, tab groups, new window, delay between tabs.
+
+Use the tool picker to switch between **Indexing checker** and **Open custom URLs**. In custom URL
+mode, each valid domain opens once in every saved template. Templates can place `{domain}` in any
+part of an HTTP(S) URL; optionally, `{searchEngine}` becomes `www.google.com` or `www.bing.com`.
+Edit templates and custom-tool settings under **Options** and save. The default templates open the
+Vefogix publisher sites search and Ahrefs Traffic Checker. Batches are limited to 500 tabs and
+require confirmation above 30 tabs. A longer tab delay lowers the safe batch limit to keep one
+background run from staying active too long. Custom-tool options include Google/Bing, tab grouping,
+a new window, Google's captcha helper, and delay between tabs.
+Custom URL runs now appear in **Results**: successfully opened pages show **Success**, and Ahrefs
+shows visible traffic metrics (Visits, Unique visitors, Page views) when available. Ahrefs may
+require sign-in or a Traffic Explorer plan; when no data is shown, the row reports that instead of
+inventing a value. Excel and Copy include the URL and extracted metrics.
 
 ## Good to know
 
@@ -94,9 +105,15 @@ Options: Google or Bing, remove `www.`, root domain only, tab groups, new window
   of a misleading "Not indexed".
 - **Traffic, DR, DA** need paid APIs. The site panel links to Ahrefs, Semrush, Similarweb and Moz for
   each domain.
-- **Privacy:** no servers, accounts or tracking. Data stays in your browser. Network requests go
-  only to the sites you check, the domain registries, Google public DNS / Cloudflare DNS, Google
-  or Bing search, and the Wayback Machine if you turn on history.
+- **Privacy:** audit results and lists are stored in your browser. Audit requests go to sites you
+  check, domain registries, Google public DNS / Cloudflare DNS, Google or Bing search, and the
+  Wayback Machine if you turn on history. The custom URL tool opens the templates you configure
+  (the defaults include Vefogix and Ahrefs).
+- **Usage telemetry:** usage events (such as opening or exporting), timestamps, item counts when
+  available, the extension ID/version, a random install ID, and your Chrome profile email when
+  available are sent to Vefogix Studio at
+  `https://vefogixstudio.vercel.app/api/ext/track`. The sites you check and their results are not
+  included. Telemetry is best-effort and queued while offline.
 
 ## Files
 
@@ -104,7 +121,9 @@ Options: Google or Bing, remove `www.`, root domain only, tab groups, new window
 manifest.json          Extension manifest (MV3)
 background.js          site: tab queue, tab groups, context menus, shortcuts, dashboard opener
 content/serp.js        Reads Google/Bing result pages (indexed / not indexed / captcha / count)
+content/traffic.js     Reads visible Ahrefs traffic metrics on the traffic-checker page
 lib/parse.js           Domain/URL cleaning and site: query building
+lib/custom-urls.js     Validated URL templates for the custom URL tool
 lib/domain.js          Registrable domain (co.uk, co.in…) and hosted-platform helpers
 lib/audit.js           Audit checks (DNS, RDAP, homepage, robots, sitemap, activity, history) + verdicts
 lib/xlsx.js            Excel writer and Excel/CSV reader (no dependencies)
@@ -113,4 +132,3 @@ dashboard/             Publisher Site Audit page
 ui/theme.css           Shared colours and base styles (light/dark)
 icons/                 Toolbar icons
 ```
->>>>>>> d15ba22c55c29f60dfa22d17a8366d89377ba852

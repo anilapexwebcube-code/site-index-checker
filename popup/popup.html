@@ -39,7 +39,12 @@
 
     <!-- CHECK -->
     <main id="view-check" class="view">
-      <div class="quick">
+      <div class="tool-picker" role="group" aria-label="Choose a tool">
+        <button type="button" data-tool="index" aria-pressed="true">Indexing checker</button>
+        <button type="button" data-tool="custom" aria-pressed="false">Open custom URLs</button>
+      </div>
+
+      <div id="quick" class="quick">
         <button id="thisTab" type="button" class="quick-btn">
           <span class="q-ico"><svg><use href="#i-tab"/></svg></span>
           <span class="q-text"><b id="thisTabLabel">This tab</b><small id="thisTabHint">Reload as site: search</small></span>
@@ -52,7 +57,7 @@
 
       <section class="card input-card">
         <div class="card-head">
-          <label for="input">Domains or page URLs</label>
+          <label id="inputLabel" for="input">Domains or page URLs</label>
           <button id="clearInput" type="button" class="link-btn" hidden>Clear</button>
         </div>
         <textarea id="input" spellcheck="false" autocomplete="off"
@@ -67,7 +72,7 @@
           <span id="optSummary" class="opt-summary"></span>
           <svg class="chev"><use href="#i-chev"/></svg>
         </summary>
-        <div class="opt-body">
+        <div id="indexOptions" class="opt-body">
           <div class="row">
             <span class="row-text">Search engine</span>
             <div class="seg" data-key="engine" role="radiogroup" aria-label="Search engine">
@@ -88,7 +93,7 @@
             <input type="checkbox" class="switch" data-key="group" />
           </label>
           <label class="row">
-            <span class="row-text">Open in a new window</span>
+            <span class="row-text">Open in a new window<small>Separate window in this Chrome profile</small></span>
             <input type="checkbox" class="switch" data-key="newWindow" />
           </label>
           <label class="row">
@@ -105,6 +110,46 @@
               <button type="button" data-v="3000">3s</button>
             </div>
           </div>
+        </div>
+        <div id="customOptions" class="opt-body" hidden>
+          <div class="row">
+            <span class="row-text">Search engine</span>
+            <div class="seg" data-key="engine" role="radiogroup" aria-label="Search engine">
+              <button type="button" data-v="google">Google</button>
+              <button type="button" data-v="bing">Bing</button>
+            </div>
+          </div>
+          <label class="row">
+            <span class="row-text">Group tabs<small>Keep URLs from this batch in one tab group</small></span>
+            <input type="checkbox" class="switch" data-key="group" />
+          </label>
+          <label class="row">
+            <span class="row-text">Open in a new window<small>Separate window in this Chrome profile</small></span>
+            <input type="checkbox" class="switch" data-key="newWindow" />
+          </label>
+          <label class="row">
+            <span class="row-text">Auto-solve Google's captcha<small>With the free Buster extension - 2 tries, then it's yours to solve</small></span>
+            <input type="checkbox" class="switch" data-key="buster" />
+          </label>
+          <div class="row">
+            <span class="row-text">Delay between tabs<small>Helps avoid Google's captcha</small></span>
+            <div class="seg" data-key="delay" role="radiogroup" aria-label="Delay between tabs">
+              <button type="button" data-v="0">Off</button>
+              <button type="button" data-v="500">0.5s</button>
+              <button type="button" data-v="1000">1s</button>
+              <button type="button" data-v="2000">2s</button>
+              <button type="button" data-v="3000">3s</button>
+            </div>
+          </div>
+          <label class="row-text custom-url-label" for="customUrls">Default URL templates</label>
+          <small class="custom-url-help">Use {domain} anywhere. Optional: {searchEngine} becomes www.google.com or www.bing.com. One template per line.</small>
+          <small class="custom-url-help">Results records opened URLs as success. Ahrefs traffic is read only when the page shows an estimate; allow Ahrefs access when prompted.</small>
+          <textarea id="customUrls" class="custom-urls" spellcheck="false" autocomplete="off"></textarea>
+          <div class="custom-url-actions">
+            <button id="resetCustomUrls" type="button" class="btn-sm">Use defaults</button>
+            <button id="saveCustomUrls" type="button" class="btn-sm accent">Save URLs</button>
+          </div>
+          <div id="customUrlMeta" class="meta" role="status" aria-live="polite"></div>
         </div>
       </details>
     </main>
@@ -135,7 +180,7 @@
         <button id="closeBtn" type="button" class="btn"><svg><use href="#i-close"/></svg><span id="closeLabel">Close tabs</span></button>
         <button id="clearBtn" type="button" class="btn danger"><svg><use href="#i-trash"/></svg><span>Clear</span></button>
       </div>
-      <p style="margin:6px 0 0;font-size:10.5px;opacity:.6;text-align:center">Usage counts (never the sites) go to Vefogix Studio with your Chrome email.</p>
+      <p style="margin:6px 0 0;font-size:10.5px;opacity:.6;text-align:center">Usage events/counts and your Chrome email go to Vefogix Studio; checked sites aren't sent.</p>
     </footer>
   </div>
 
