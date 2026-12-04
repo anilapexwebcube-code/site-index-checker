@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Blog Checker · Index Checker</title>
+  <link rel="icon" href="../icons/icon32.png" />
+  <link rel="stylesheet" href="../ui/theme.css" />
+  <link rel="stylesheet" href="../dashboard/dashboard.css" />
+  <link rel="stylesheet" href="blog.css" />
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 3.5V8h5M9 12.5h7M9 16h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.8c0-.4.4-.8.8-.8h4.4c.4 0 .8.4.8.8V7m3 0-.8 11.2A2 2 0 0 1 15.2 20H8.8a2 2 0 0 1-2-1.8L6 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.2M12 17h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-google" viewBox="0 0 24 24"><path d="M20.6 12.2c0-.6-.1-1.2-.2-1.8H12v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z" fill="currentColor"/><path d="M12 21c2.4 0 4.5-.8 5.9-2.2L15 16.6c-.8.5-1.8.9-3 .9-2.3 0-4.3-1.6-5-3.7H4v2.3A9 9 0 0 0 12 21z" fill="currentColor" opacity=".75"/><path d="M7 13.8a5.4 5.4 0 0 1 0-3.5V8H4a9 9 0 0 0 0 8.1z" fill="currentColor" opacity=".55"/><path d="M12 6.6c1.3 0 2.5.5 3.4 1.3L18 5.4A9 9 0 0 0 4 8l3 2.3c.7-2.1 2.7-3.7 5-3.7z" fill="currentColor" opacity=".9"/></symbol>
+    <symbol id="i-empty" viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5H6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 3.5V8h5M9 12.5h7M9 16h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 20c.6-3.4 3.4-5.5 7-5.5s6.4 2.1 7 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 4h7.2L20 12.8 12.8 20 4 11.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8.3" cy="8.3" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="brand">
+      <span class="logo"><svg><use href="#i-logo"/></svg></span>
+      <div class="brand-text">
+        <b>Blog Checker</b>
+        <small>Last post · category · author · Google index</small>
+      </div>
+      <nav class="tabs" aria-label="Tools">
+        <a class="tab" href="../dashboard/dashboard.html">Site Audit</a>
+        <a class="tab on" href="blog.html" aria-current="page">Blog Checker</a>
+      </nav>
+    </div>
+    <div class="top-actions">
+      <button id="importBtn" type="button" class="btn"><svg><use href="#i-upload"/></svg><span>Import</span></button>
+      <input id="fileInput" type="file" accept=".xlsx,.csv,.txt,text/csv" hidden />
+      <div class="menu-wrap">
+        <button id="exportBtn" type="button" class="btn" aria-haspopup="menu"><svg><use href="#i-download"/></svg><span>Export</span><svg class="chev"><use href="#i-chev"/></svg></button>
+        <div id="exportMenu" class="menu right" role="menu" hidden>
+          <button type="button" role="menuitem" data-export="xlsx-all"><b>Excel (.xlsx)</b><small>All sites, with a Posts sheet and a Summary</small></button>
+          <button type="button" role="menuitem" data-export="xlsx-view"><b>Excel: current view</b><small>Only the rows matching your filters</small></button>
+          <button type="button" role="menuitem" data-export="csv-view"><b>CSV: current view</b><small>Plain text for any tool</small></button>
+          <button type="button" role="menuitem" data-export="copy-view"><b>Copy table</b><small>Paste straight into Google Sheets or Excel</small></button>
+        </div>
+      </div>
+      <button id="settingsBtn" type="button" class="btn icon-only" title="Options and speed" aria-label="Options and speed"><svg><use href="#i-sliders"/></svg></button>
+      <button id="runBtn" type="button" class="btn-primary"><svg id="runIcon"><use href="#i-play"/></svg><span id="runLabel">Check blogs</span></button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="card add">
+      <textarea id="addInput" spellcheck="false" autocomplete="off" placeholder="Paste websites: one per line, or separated by commas&#10;example.com&#10;https://www.example.org/"></textarea>
+      <div class="add-side">
+        <div id="addMeta" class="add-meta">Paste a list, or drop a CSV / Excel file anywhere on this page.</div>
+        <div class="add-actions">
+          <div class="quick" title="How many of the newest posts to read on each site">
+            <span>Posts per site</span>
+            <div class="seg" data-opt="posts"><button type="button" data-v="1">1</button><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="10">10</button></div>
+          </div>
+          <div class="quick" title="Read every post of the last months instead of a fixed number (up to 50 a site)">
+            <span>Or all posts of the last</span>
+            <div class="seg" data-opt="period"><button type="button" data-v="0">Off</button><button type="button" data-v="1" title="1 month">1m</button><button type="button" data-v="2" title="2 months">2m</button><button type="button" data-v="3" title="3 months">3m</button><button type="button" data-v="6" title="6 months">6m</button><button type="button" data-v="12" title="12 months">12m</button></div>
+          </div>
+          <button id="addBtn" type="button" class="btn-primary sm" disabled>Add &amp; check</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="banner" class="banner" hidden></div>
+
+    <section id="cards" class="cards blog-cards"></section>
+
+    <section class="card table-card">
+      <div class="tablebar">
+        <label class="search">
+          <svg><use href="#i-search"/></svg>
+          <input id="search" type="search" placeholder="Search site, post title, author or category…  ( / )" autocomplete="off" />
+        </label>
+        <button id="filterTag" type="button" class="filter-tag" title="Clear filter" hidden><span>Showing: <b id="filterName"></b></span><svg><use href="#i-close"/></svg></button>
+        <div class="menu-wrap">
+          <button id="bulkBtn" type="button" class="btn sm" aria-haspopup="menu"><span>Actions</span><svg class="chev"><use href="#i-chev"/></svg></button>
+          <div id="bulkMenu" class="menu right" role="menu" hidden>
+            <button type="button" role="menuitem" data-bulk="recheck"><b>Re-check rows in view</b><small>Reads the newest posts again, then asks Google</small></button>
+            <button type="button" role="menuitem" data-bulk="google"><b>Re-check Google only</b><small>Keeps the posts, checks their index status again</small></button>
+            <button type="button" role="menuitem" data-bulk="audit"><b>Add sites from Site Audit</b><small>Copies the list you already have in the audit</small></button>
+            <button type="button" role="menuitem" data-bulk="remove" class="danger"><b>Remove rows in view</b><small>Deletes them from this list</small></button>
+            <button type="button" role="menuitem" data-bulk="clear" class="danger"><b>Clear the whole list</b><small>Removes every site and result</small></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="blog-table">
+          <thead>
+            <tr>
+              <th data-sort="domain">Site</th>
+              <th data-sort="last" title="Publish date of the newest post">Last post</th>
+              <th data-sort="title">Latest post</th>
+              <th data-sort="category">Category</th>
+              <th data-sort="author">Author</th>
+              <th data-sort="pindex" title="Is the post in Google's index?">Post in Google</th>
+              <th data-sort="sindex" class="num" title="Pages of the whole site in Google (site: search)">Indexed pages</th>
+              <th data-sort="status">Blog status</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div id="empty" class="empty" hidden>
+          <span class="empty-ico"><svg><use href="#i-empty"/></svg></span>
+          <b id="emptyTitle">No sites yet</b>
+          <span id="emptyText"></span>
+          <div class="steps">
+            <span><i>1</i>Paste websites above</span>
+            <span><i>2</i>Press <b>Add &amp; check</b></span>
+            <span><i>3</i>Export to Excel</span>
+          </div>
+        </div>
+      </div>
+      <div class="tablefoot">
+        <span id="countInfo" class="muted"></span>
+        <button id="moreBtn" type="button" class="btn sm" hidden>Show more</button>
+      </div>
+    </section>
+  </main>
+
+  <aside id="drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-title"><b id="drawerTitle"></b><small id="drawerSub"></small></div>
+      <button id="drawerClose" type="button" class="icon-btn" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </aside>
+  <div id="scrim" class="scrim" hidden></div>
+
+  <div id="settingsPanel" class="popover" hidden>
+    <div class="pop-section">
+      <div class="pop-title">What to check</div>
+      <div class="row"><span class="row-text">Posts per site<small>How many of the newest posts to read. More posts means more Google checks</small></span><div class="seg" data-opt="posts"><button type="button" data-v="1">1</button><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="10">10</button></div></div>
+      <div class="row"><span class="row-text">Or all posts of the last<small>Every post in that time, old ones too (up to 50 a site). Google is asked about the newest 5</small></span><div class="seg" data-opt="period"><button type="button" data-v="0">Off</button><button type="button" data-v="1" title="1 month">1m</button><button type="button" data-v="2" title="2 months">2m</button><button type="button" data-v="3" title="3 months">3m</button><button type="button" data-v="6" title="6 months">6m</button><button type="button" data-v="12" title="12 months">12m</button></div></div>
+      <label class="row"><span class="row-text">Is each post in Google?<small>One site: search per post, in a background Google tab</small></span><input type="checkbox" class="switch" data-opt="postIndex" /></label>
+      <label class="row"><span class="row-text">Indexed pages of the site<small>One site: search per website. Google's number is an estimate</small></span><input type="checkbox" class="switch" data-opt="siteIndex" /></label>
+    </div>
+    <div class="pop-section">
+      <div class="pop-title">Speed</div>
+      <div class="row"><span class="row-text">Sites read at once</span><div class="seg" data-opt="concurrency"><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="8">8</button></div></div>
+      <div class="row"><span class="row-text">Google delay<small>Longer is safer from captchas</small></span><div class="seg" data-opt="googleDelay"><button type="button" data-v="2000">2s</button><button type="button" data-v="3000">3s</button><button type="button" data-v="5000">5s</button><button type="button" data-v="8000">8s</button></div></div>
+    </div>
+    <div class="pop-section">
+      <div class="pop-title">Blog status</div>
+      <div class="row"><span class="row-text">Active<small>Newest post is at most this old</small></span><div class="seg" data-opt="activeDays"><button type="button" data-v="7">7d</button><button type="button" data-v="30">30d</button><button type="button" data-v="90">90d</button></div></div>
+      <div class="row"><span class="row-text">Inactive<small>No new post for longer than this</small></span><div class="seg" data-opt="inactiveDays"><button type="button" data-v="180">180d</button><button type="button" data-v="365">1y</button></div></div>
+    </div>
+  </div>
+
+  <div id="dropzone" class="dropzone" hidden><div><svg><use href="#i-upload"/></svg><b>Drop your CSV or Excel file</b><span>Website / domain column is detected automatically</span></div></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="blog.js"></script>
+</body>
+</html>

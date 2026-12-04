@@ -651,23 +651,56 @@ async function closeTabs(ids) {
 }
 
 const DASHBOARD = chrome.runtime.getURL('dashboard/dashboard.html');
+const BLOG = chrome.runtime.getURL('blog/blog.html');
 
-/** Opens (or focuses) the audit dashboard; hosts are handed over through storage. */
-async function openDashboard(hosts = [], run = false) {
+/** Opens (or focuses) a full-page tool; hosts are handed over through storage. */
+async function openTool(page, inboxKey, hosts = [], run = false, background = false, fresh = false) {
   if (hosts.length) {
-    const prev = (await chrome.storage.local.get('auditInbox')).auditInbox;
-    const merged = [...new Set([...(prev?.hosts || []), ...hosts])];
-    await chrome.storage.local.set({ auditInbox: { hosts: merged, run: run || !!prev?.run, at: Date.now() } });
+    const prev = (await chrome.storage.local.get(inboxKey))[inboxKey];
+    // fresh: a new batch from the popup replaces the old results instead of joining them.
+    const merged = fresh ? [...new Set(hosts)] : [...new Set([...(prev?.hosts || []), ...hosts])];
+    await chrome.storage.local.set({ [inboxKey]: { hosts: merged, run: run || !!prev?.run, fresh: fresh || !!prev?.fresh, at: Date.now() } });
   }
   const tabs = await chrome.tabs.query({});
-  const tab = tabs.find((t) => (t.url || t.pendingUrl || '').startsWith(DASHBOARD));
+  // The two tools link to each other, so either page may be the one that is open.
+  const tab = tabs.find((t) => (t.url || t.pendingUrl || '').startsWith(page));
+  // background: the popup stays open and shows the results itself, so the tool's tab works unseen.
   if (tab) {
+    if (background) return groupToolTab(tab, false);
     await chrome.tabs.update(tab.id, { active: true });
     await chrome.windows.update(tab.windowId, { focused: true });
+  } else if (background) {
+    // Started from the popup: its "Open in a new window" and "Group tabs" options decide where the
+    // tool's tab goes. The tool opens its own Google tab right next to it (same window, same group).
+    const { newWindow } = await getSettings();
+    if (newWindow) {
+      try {
+        await chrome.windows.create({ url: page, focused: false });
+        return;
+      } catch {
+        // no new window (kiosk, policy): fall back to a tab here
+      }
+    }
+    await groupToolTab(await chrome.tabs.create({ url: page, active: false }), newWindow);
   } else {
-    await chrome.tabs.create({ url: DASHBOARD });
+    await chrome.tabs.create({ url: page, active: true });
   }
 }
+
+/** Puts the Blog Checker tab in a "Blog check" tab group when the popup's Group tabs option is on. */
+async function groupToolTab(tab, newWindow) {
+  const { group } = await getSettings();
+  if (!group || newWindow || tab.groupId > -1) return;
+  try {
+    const groupId = await chrome.tabs.group({ tabIds: tab.id, createProperties: { windowId: tab.windowId } });
+    await chrome.tabGroups.update(groupId, { title: 'Blog check', color: 'purple' });
+  } catch {
+    // grouping is a nicety: not every window type allows it
+  }
+}
+
+const openDashboard = (hosts, run) => openTool(DASHBOARD, 'auditInbox', hosts, run);
+const openBlog = (hosts, run, background, fresh) => openTool(BLOG, 'blogInbox', hosts, run, background, fresh);
 
 const hostFrom = (url) => toTarget(url, { stripWww: false, domainOnly: true })?.replace(/^\*\./, '') || null;
 
@@ -857,6 +890,9 @@ const handlers = {
   recheck: (msg) => recheck(msg.id),
   'close-tabs': (msg) => closeTabs(msg.ids || []),
   'open-dashboard': (msg) => openDashboard(msg.hosts || [], !!msg.run),
+  'open-blog': (msg) => openBlog(msg.hosts || [], !!msg.run, !!msg.background, !!msg.fresh),
+  // A wait for extension pages working in a background tab, where Chrome slows their own timers.
+  sleep: (msg) => new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(Number(msg.ms) || 0, 0), 15000))),
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -916,6 +952,10 @@ function createMenus() {
     chrome.contextMenus.create({ id: 'audit-page', title: 'Full site audit – this site', contexts: ['page'], documentUrlPatterns: WEB });
     chrome.contextMenus.create({ id: 'audit-link', title: 'Full site audit – this link', contexts: ['link'], targetUrlPatterns: WEB });
     chrome.contextMenus.create({ id: 'audit-selection', title: 'Full site audit – selected domains', contexts: ['selection'] });
+    chrome.contextMenus.create({ id: 'sep-blog', type: 'separator', contexts: ['page', 'link', 'selection'] });
+    chrome.contextMenus.create({ id: 'blog-page', title: 'Blog check – this site', contexts: ['page'], documentUrlPatterns: WEB });
+    chrome.contextMenus.create({ id: 'blog-link', title: 'Blog check – this link', contexts: ['link'], targetUrlPatterns: WEB });
+    chrome.contextMenus.create({ id: 'blog-selection', title: 'Blog check – selected domains', contexts: ['selection'] });
   });
 }
 
@@ -923,12 +963,13 @@ chrome.runtime.onInstalled.addListener(createMenus);
 chrome.runtime.onStartup.addListener(refreshBadge);
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (String(info.menuItemId).startsWith('audit-')) {
+  const [tool, scope] = String(info.menuItemId).split('-');
+  if (tool === 'audit' || tool === 'blog') {
     const hosts =
-      info.menuItemId === 'audit-selection'
+      scope === 'selection'
         ? parseList(info.selectionText, { stripWww: false, domainOnly: true }).items.map((t) => t.replace(/^\*\./, ''))
-        : [hostFrom(info.menuItemId === 'audit-link' ? info.linkUrl : info.pageUrl || tab?.url)].filter(Boolean);
-    if (hosts.length) await openDashboard(hosts, true);
+        : [hostFrom(scope === 'link' ? info.linkUrl : info.pageUrl || tab?.url)].filter(Boolean);
+    if (hosts.length) await (tool === 'blog' ? openBlog : openDashboard)(hosts, true);
     return;
   }
   const settings = await getSettings();

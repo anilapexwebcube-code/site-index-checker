@@ -26,6 +26,12 @@ a:hover { text-decoration: underline; }
 .brand-text b { font-size: 16px; font-weight: 650; letter-spacing: -0.2px; }
 .brand-text small { color: var(--fg-faint); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top-actions { display: flex; align-items: center; gap: 8px; }
+/* tool switcher: Site Audit | Blog Checker */
+.tabs { display: inline-flex; flex: none; padding: 3px; margin-left: 14px; border-radius: 11px; background: var(--muted); }
+.tab { padding: 6px 14px; border-radius: 8px; color: var(--fg-muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.tab:hover { color: var(--fg); text-decoration: none; }
+.tab.on { background: var(--surface); color: var(--accent-fg); box-shadow: var(--shadow-sm); }
+@media (max-width: 1150px) { .brand-text small { display: none; } }
 
 /* ---------- buttons ---------- */
 .btn {

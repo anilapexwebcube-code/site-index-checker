@@ -8,6 +8,10 @@ Two tools in one extension:
    sites (for example a Vefogix inventory): live status, domain expiry and age, Google indexed
    pages, parked / noindex / suspended detection, activity and more, with Excel export.
 
+3. **Blog Checker**: for a list of websites, shows when the last blog post was published, its
+   title, category and author, whether Google has indexed that post, and how many pages of the
+   site are indexed. See [Blog Checker](#blog-checker) below.
+
 ## Install
 
 1. Open `chrome://extensions` (or `edge://extensions`).
@@ -57,6 +61,65 @@ everything or just the current filtered view.
 **Settings** (sliders icon): turn checks on or off, sites checked at once (3/5/8), Google delay
 (2–8 s) and the inactivity threshold (90/180/365 days).
 
+## Blog Checker
+
+**In the popup:** pick **Blog checker** in the tool picker, paste websites and press **Check N
+blogs**. The **Results** tab fills in as sites are read: one card per site with the latest post
+(title, link, date, author, category), whether Google has the post, the site's indexed pages, and
+the older posts on a click. Filters, **Excel**, **Copy**, **Full view** and **Clear** are at the
+bottom. The check itself runs in a Blog Checker tab opened in the background, so the popup can be
+closed and reopened at any time; keep that tab open until it finishes.
+
+Popup options for the Blog checker: posts per site, the two Google checks, **Group tabs** (the
+Blog Checker tab and its Google tab share a *Blog check* tab group), **Open in a new window**,
+**Auto-solve Google's captcha** (Buster) and the delay between Google searches.
+
+A blog index with no feed and no dated `<article>` markup (many Next.js sites) is read from its
+post links, newest first, with dates taken from the post pages. A sitemap that stamps every URL
+with the same date is ignored, because it can't say which post is newest.
+
+**Full page:** the **Blog Checker** tab at the top of the audit dashboard, **Full view** in the
+popup, or right-click any page / link / selected domains → *Blog check*.
+
+**Use it:** paste websites (or import a CSV / Excel sheet), pick **Posts per site** (1 / 3 / 5 / 10)
+and press **Add & check**. The first run asks once for permission to read websites.
+
+**Older posts too:** instead of a fixed number, pick a period (**1m / 2m / 3m / 6m / 12m**) to read
+every post a site published in the last months, up to 50 a site. Each site then shows
+"12 posts in 3 months" (a `+` means the site only lists its newest posts, so older ones may be
+missing; WordPress sites give the exact count). A site with nothing in the period still shows its
+last post. To keep the run short, Google is asked about the newest 5 posts of each site only.
+
+| Column | What you get |
+| --- | --- |
+| Last post | Publish date of the newest post and how long ago that was. `~` means only a last-updated date was found |
+| Latest post | Title and link |
+| Category / Author | As published by the site. *not shown* means the site doesn't publish it |
+| Post in Google | **Indexed** / **Not indexed** for the post's exact URL (`site:` search). With several posts: `2 of 3` |
+| Indexed pages | `site:` result count for the whole site (Google's estimate) |
+| Blog status | **Active** (post within 30 days), **Slow**, **Inactive** (nothing for 180 days), **No posts found**, or the site could not be read |
+
+**Where the data comes from**, most reliable first: the WordPress REST API, the RSS / Atom feed,
+the sitemap, then dated articles on the blog page. Anything still missing (author, category, publish
+date) is read from the post page itself (structured data, meta tags, byline). The side panel shows
+which source was used for each site.
+
+**Working with results:** summary cards filter the table (Active, Slow, Inactive, No posts found,
+Latest post not in Google, Site not in Google), search covers site, title, author and category, and
+every column sorts. Click a row for all posts read, posting frequency and a *Check in Google* link
+per post. **Export:** Excel with *Sites*, *Posts* and *Summary* sheets, CSV, or *Copy table* to
+paste into Google Sheets.
+
+**Speed:** sites are read 5 at a time (a few seconds each). Google is asked one question at a time
+with a delay, so it sets the pace: about 1 + *posts per site* searches per website. Two shortcuts
+save searches: a post already listed in the site's `site:` results is marked indexed without its own
+search, and a site with nothing in Google has no indexed posts.
+
+**Limits:** sites behind bot protection can't be read (*Blocked by the site*); sites with no feed,
+API, sitemap dates or dated articles show *No posts found*; a `site:` search for a post that Google
+answers with only other pages shows *Not indexed*, and an unreadable answer shows *Unclear* with a
+link to check by hand. Captchas work as in the audit (see *Good to know*).
+
 ## Popup: bulk `site:` search
 
 - Paste domains or URLs. `https://www.example.com/blog/?utm=1` becomes `site:example.com/blog`.
@@ -72,7 +135,7 @@ everything or just the current filtered view.
 
 Options: Google or Bing, remove `www.`, root domain only, tab groups, new window, delay between tabs.
 
-Use the tool picker to switch between **Indexing checker** and **Open custom URLs**. In custom URL
+Use the tool picker to switch between **Indexing checker**, **Blog checker** (see above) and **Custom URLs**. In custom URL
 mode, each valid domain opens once in every saved template. Templates can place `{domain}` in any
 part of an HTTP(S) URL; optionally, `{searchEngine}` becomes `www.google.com` or `www.bing.com`.
 Edit templates and custom-tool settings under **Options** and save. The default templates open Moz
@@ -135,6 +198,12 @@ lib/parse.js           Domain/URL cleaning and site: query building
 lib/custom-urls.js     Validated URL templates for the custom URL tool
 lib/domain.js          Registrable domain (co.uk, co.in…) and hosted-platform helpers
 lib/audit.js           Audit checks (DNS, RDAP, homepage, robots, sitemap, activity, history) + verdicts
+lib/blog.js            Blog Checker engine: newest posts with date, title, category, author
+lib/blog-view.js       Blog Checker wording and Excel/CSV export, shared by the page and the popup
+lib/google-tab.js      One background Google tab that answers site: queries (Blog Checker)
+popup/blog-mode.js     Blog checker tool inside the popup (starts a check, shows live results)
+blog/                  Blog Checker page
+tests/blog-live.mjs    Manual run of the Blog Checker engine: node tests/blog-live.mjs 3 example.com
 lib/xlsx.js            Excel writer and Excel/CSV reader (no dependencies)
 popup/                 Popup UI
 dashboard/             Publisher Site Audit page

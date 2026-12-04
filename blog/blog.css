@@ -1,0 +1,74 @@
+/* Blog Checker: additions on top of dashboard.css (shared layout, table, drawer, menus). */
+
+.add-actions { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.add-side { width: 320px; }
+.quick { display: flex; flex-direction: column; gap: 4px; color: var(--fg-muted); font-size: 11.5px; font-weight: 600; }
+
+.blog-cards { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.stat.review .s-value { color: var(--warn); }
+.stat.zero .s-value { color: var(--fg-faint); }
+.stat.zero .dot { background: var(--fg-faint); }
+
+/* table cells */
+.blog-table td { height: 54px; }
+.post { display: flex; flex-direction: column; min-width: 0; max-width: 360px; line-height: 1.3; }
+.post a { color: var(--fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.post a:hover { color: var(--accent-fg); }
+.post .sub { color: var(--fg-faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.when { display: flex; flex-direction: column; line-height: 1.3; font-weight: 600; font-variant-numeric: tabular-nums; }
+.when .cell-sub { font-weight: 500; }
+.when.good .cell-sub { color: var(--ok); }
+.when.review .cell-sub { color: var(--warn); }
+.when.bad .cell-sub { color: var(--bad); }
+.clip { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.chip {
+  display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+  padding: 2px 8px; border-radius: 6px;
+  background: var(--muted); color: var(--fg-muted);
+  font-size: 12px; font-weight: 600;
+}
+.chip-more { margin-left: 5px; color: var(--fg-faint); font-size: 11.5px; font-weight: 600; }
+.ratio { font-weight: 650; font-variant-numeric: tabular-nums; }
+.badge.plain::before { display: none; }
+.check-link { margin-left: 6px; font-size: 11.5px; font-weight: 600; }
+
+/* empty state steps */
+.steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.steps span {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px 6px 6px; border-radius: 99px;
+  background: var(--surface-2); box-shadow: var(--shadow-sm);
+  color: var(--fg-muted); font-size: 12.5px; font-weight: 550;
+}
+.steps span b { font-size: inherit; font-weight: 700; }
+.steps i {
+  width: 22px; height: 22px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--grad); color: #fff;
+  font-style: normal; font-size: 11.5px; font-weight: 700;
+}
+
+/* drawer: one card per post */
+.p-list { display: flex; flex-direction: column; gap: 10px; }
+.p-card { background: var(--surface); border-radius: 14px; box-shadow: var(--shadow-sm); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.p-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.p-num { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; background: var(--muted); color: var(--fg-muted); font-size: 11.5px; font-weight: 700; }
+.p-title { flex: 1; min-width: 0; font-weight: 650; font-size: 13.5px; line-height: 1.35; color: var(--fg); overflow-wrap: anywhere; }
+.p-title:hover { color: var(--accent-fg); }
+.p-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--fg-muted); font-size: 12.5px; }
+.p-meta span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.p-meta svg { width: 13px; height: 13px; color: var(--fg-faint); }
+.p-meta .none { color: var(--fg-faint); }
+.p-url { color: var(--fg-faint); font-size: 11.5px; overflow-wrap: anywhere; }
+.p-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.p-note { color: var(--warn); font-size: 12px; font-weight: 550; }
+.d-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 4px 2px -4px; }
+.d-head b { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--fg-faint); }
+.d-head span { color: var(--fg-faint); font-size: 12px; }
+.d-empty { padding: 14px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-sm); color: var(--fg-muted); }
+.d-empty b { display: block; color: var(--fg); margin-bottom: 2px; }
+
+@media (max-width: 1200px) { .blog-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .blog-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .add-side { width: auto; }
+}

@@ -79,7 +79,9 @@ body {
 
 .tool-picker {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  flex: none;
+  margin: 0 16px 8px;
   gap: 3px;
   padding: 3px;
   border-radius: 11px;
@@ -350,7 +352,9 @@ label.row { cursor: pointer; }
 .export-fields[open] .chev { transform: rotate(180deg); }
 .export-field-options {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  flex: none;
+  margin: 0 16px 8px;
   gap: 7px 12px;
   padding: 8px 11px 11px;
   border-top: 1px solid var(--border);
@@ -542,3 +546,75 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   *, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- blog checker (third tool) ---------- */
+.pane { display: contents; }
+.pane[hidden] { display: none; }
+.tool-picker button { white-space: nowrap; }
+
+.blog-list { gap: 8px; }
+.bres {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 12px 11px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  animation: none;
+}
+.b-top { display: flex; align-items: center; gap: 8px; }
+.b-site {
+  flex: 1; min-width: 0;
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, monospace;
+  font-size: 11.5px; color: var(--fg-muted); text-decoration: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.b-site:hover { color: var(--accent-fg); text-decoration: underline; }
+.b-badge {
+  flex: none;
+  padding: 2px 9px; border-radius: 99px;
+  font-size: 11px; font-weight: 650; line-height: 16px;
+  background: var(--muted); color: var(--fg-muted);
+}
+.b-badge.good { background: var(--ok-soft); color: var(--ok); }
+.b-badge.review { background: var(--warn-soft); color: var(--warn); }
+.b-badge.bad { background: var(--bad-soft); color: var(--bad); }
+.b-badge.busy, .b-chip.busy { background: var(--info-soft); color: var(--info); animation: bblink 1.3s ease-in-out infinite; }
+@keyframes bblink { 50% { opacity: 0.55; } }
+.b-title {
+  color: var(--fg); font-size: 13px; font-weight: 600; line-height: 1.35; text-decoration: none;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.b-title:hover { color: var(--accent-fg); text-decoration: underline; }
+.b-title.sm { flex: 1; min-width: 0; font-size: 12px; font-weight: 550; }
+.b-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 11.5px; color: var(--fg-muted); }
+.b-meta span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.b-meta svg { width: 12px; height: 12px; flex: none; color: var(--fg-faint); }
+.b-meta .none { color: var(--fg-faint); font-style: italic; }
+.b-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.b-chip {
+  padding: 1px 8px; border-radius: 99px;
+  font-size: 11px; font-weight: 600; line-height: 17px;
+  background: var(--muted); color: var(--fg-muted);
+}
+.b-chip.good { background: var(--ok-soft); color: var(--ok); }
+.b-chip.bad { background: var(--bad-soft); color: var(--bad); }
+.b-chip.info { background: var(--info-soft); color: var(--info); }
+.b-chip.warn { background: var(--warn-soft); color: var(--warn); }
+.b-more-btn, .link {
+  border: 0; background: none; padding: 1px 2px;
+  color: var(--accent-fg); font-size: 11.5px; font-weight: 600; border-radius: 5px;
+}
+.b-more-btn { margin-left: auto; }
+.b-more-btn:hover, .link:hover { text-decoration: underline; }
+.b-note { font-size: 12px; color: var(--fg-faint); }
+.b-older {
+  list-style: none; margin: 2px 0 0; padding: 8px 0 0;
+  border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 9px;
+}
+.b-older li { display: flex; flex-direction: column; gap: 3px; }
+.b-older-top { display: flex; align-items: flex-start; gap: 8px; }
+.b-older-top .b-chip { flex: none; }
+.b-rest { text-align: center; font-size: 12px; color: var(--fg-faint); padding: 6px; }
+.btn.danger.confirm { color: var(--bad); background: var(--bad-soft); }
+.banner .b-text .muted { color: var(--fg-faint); font-size: 11px; }

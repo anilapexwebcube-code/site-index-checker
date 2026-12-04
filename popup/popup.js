@@ -2,6 +2,7 @@ import { BIG_BATCH, ENGINES, MAX_ITEMS, diagnoseInput, parseList, tabTarget, toT
 import { DEFAULT_CUSTOM_URLS, buildCustomUrls, customDataProvider, customTabLimit, parseCustomUrlTemplates, storedCustomUrls } from '../lib/custom-urls.js';
 import { aggregateCustomMetric, buildCustomExportTable, CUSTOM_EXPORT_FIELDS, CUSTOM_METRIC_COLUMNS } from '../lib/custom-export.js';
 import { buildXlsx, download, stamp } from '../lib/xlsx.js';
+import { createBlogMode } from './blog-mode.js';
 import '../lib/vefogix-usage.js';   // usage only → Vefogix Studio
 
 globalThis.VefogixUsage.init('index-checker');
@@ -45,6 +46,9 @@ let tabs = [];
 let filter = 'all';
 let selectedCustomExportFieldKeys = new Set();
 const rows = new Map();
+let currentView = 'check';
+const TOOLS = ['index', 'blog', 'custom'];
+let blog; // the Blog checker tool, created in init()
 
 // ---------- helpers ----------
 
@@ -115,21 +119,39 @@ function showView(name) {
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === name));
   $('view-check').hidden = name !== 'check';
   $('view-results').hidden = name !== 'results';
-  $('foot-check').hidden = name !== 'check';
-  $('foot-results').hidden = name !== 'results';
+  currentView = name;
+  showPanes();
   if (name === 'check') $('input').focus();
+}
+
+/** Results and footer belong to the chosen tool: the Blog checker has its own list and buttons. */
+function showPanes() {
+  const blogMode = toolMode === 'blog';
+  $('blogPane').hidden = !blogMode;
+  $('indexPane').hidden = blogMode;
+  $('foot-check').hidden = currentView !== 'check';
+  $('foot-results').hidden = currentView !== 'results' || blogMode;
+  $('foot-blog').hidden = currentView !== 'results' || !blogMode;
+  updatePill();
+}
+
+function updatePill() {
+  const n = toolMode === 'blog' ? blog?.count() || 0 : results.items.length;
+  const pill = $('resCount');
+  pill.hidden = !n;
+  pill.textContent = n > 999 ? '999+' : String(n);
 }
 
 // ---------- settings ----------
 
 function renderSettings() {
-  for (const seg of document.querySelectorAll('.seg')) {
+  for (const seg of document.querySelectorAll('.seg[data-key]')) {
     for (const b of seg.querySelectorAll('button')) {
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(String(settings[seg.dataset.key]) === b.dataset.v));
     }
   }
-  for (const sw of document.querySelectorAll('.switch')) sw.checked = !!settings[sw.dataset.key];
+  for (const sw of document.querySelectorAll('.switch[data-key]')) sw.checked = !!settings[sw.dataset.key];
 
   const parts = [ENGINES[settings.engine].name];
   if (toolMode === 'index') {
@@ -146,15 +168,25 @@ function renderSettings() {
     parts.push(`${customTemplates.length} URL templates`);
     if (settings.buster) parts.push('Buster');
   }
-  $('optSummary').textContent = parts.join(' · ');
+  $('optSummary').textContent = toolMode === 'blog' ? blogSummary() : parts.join(' · ');
   $('indexOptions').hidden = toolMode !== 'index';
+  $('blogOptions').hidden = toolMode !== 'blog';
   $('customOptions').hidden = toolMode !== 'custom';
   $('quick').hidden = toolMode !== 'index';
   $('auditBtn').hidden = toolMode !== 'index';
-  $('inputLabel').textContent = toolMode === 'custom' ? 'Domains' : 'Domains or page URLs';
+  $('inputLabel').textContent = toolMode === 'custom' ? 'Domains' : toolMode === 'blog' ? 'Websites' : 'Domains or page URLs';
   for (const button of document.querySelectorAll('.tool-picker button')) {
     button.setAttribute('aria-pressed', String(button.dataset.tool === toolMode));
   }
+}
+
+/** Blog checker options in one line: its own (posts, Google checks) plus the shared tab options. */
+function blogSummary() {
+  const parts = [blog.summary()];
+  if (settings.newWindow) parts.push('new window');
+  else if (settings.group) parts.push('grouped');
+  if (settings.buster) parts.push('Buster');
+  return parts.join(' · ');
 }
 
 async function saveSetting(key, value) {
@@ -170,7 +202,8 @@ async function saveSetting(key, value) {
 function renderInput() {
   const text = $('input').value;
   const customMode = toolMode === 'custom';
-  const inputOptions = customMode ? { stripWww: false, domainOnly: true } : settings;
+  const blogMode = toolMode === 'blog';
+  const inputOptions = customMode || blogMode ? { stripWww: false, domainOnly: true } : settings;
   parsed = parseList(text, inputOptions);
   const { dupes } = parsed;
   const inputIssues = diagnoseInput(text, inputOptions);
@@ -208,18 +241,23 @@ function renderInput() {
   const meta = $('meta');
   meta.replaceChildren();
   if (!text.trim()) {
-    meta.append(
+    if (blogMode) meta.append(h('span', { class: 'muted', text: 'Paste websites. You get each blog\'s last post, date, author, category and Google index.' }));
+    else meta.append(
       h('span', { class: 'muted' }, customMode ? 'Paste domains. Each saved URL template opens once per domain.' : 'Paste a list. ', ...(customMode ? [] : [h('code', { text: 'site:' }), ' is added for you.']))
     );
   } else {
     const count = customMode ? n * customTemplates.length : n;
-    meta.append(h('span', { class: `chip ${n ? 'ok' : 'dim'}`, text: customMode ? `${plural(n, 'domain')} · ${plural(count, 'URL tab')}` : `${plural(n, 'site')} ready` }));
+    meta.append(h('span', { class: `chip ${n ? 'ok' : 'dim'}`, text: blogMode ? `${plural(n, 'blog')} to check` : customMode ? `${plural(n, 'domain')} · ${plural(count, 'URL tab')}` : `${plural(n, 'site')} ready` }));
     if (dupes) meta.append(h('span', { class: 'chip dim', text: `${plural(dupes, 'duplicate')} removed` }));
     if (invalid.length) meta.append(h('span', { class: 'chip bad', text: `${plural(invalid.length, 'invalid entry', 'invalid entries')} skipped` }));
     if (inputIssues.length) meta.append(h('span', { class: 'chip warn', text: `${plural(inputIssues.length, 'possible input mistake')}; check preview` }));
     if (customMode && customUrlError) meta.append(h('span', { class: 'chip bad', text: customUrlError }));
     else if (customMode && count > customTabLimit(settings.delay)) {
       meta.append(h('span', { class: 'chip warn', text: `Limit is ${customTabLimit(settings.delay)} URL tabs with this delay` }));
+    }
+    else if (blogMode) {
+      const time = n ? blog.estimate(n) : '';
+      if (time) meta.append(h('span', { class: 'chip dim', title: 'Google is asked one question at a time, so it sets the pace', text: time }));
     }
     else if (n > MAX_ITEMS) meta.append(h('span', { class: 'chip warn', text: `First ${MAX_ITEMS} will open` }));
   }
@@ -250,9 +288,9 @@ function renderInput() {
     preview.append(
       h(
         'li',
-        { title: customMode ? `${target} · ${customTemplates.length} URL templates` : `site:${target}` },
+        { title: customMode ? `${target} · ${customTemplates.length} URL templates` : blogMode ? target : `site:${target}` },
         h('span', { class: 'n', text: String(i + 1) }),
-        customMode ? h('span', { class: 'q', text: target }) : h('span', { class: 'q' }, ...queryNode(target)),
+        customMode || blogMode ? h('span', { class: 'q', text: target }) : h('span', { class: 'q' }, ...queryNode(target)),
         customMode ? h('span', { class: 'tag', text: `${customTemplates.length} URLs` }) : null
       )
     );
@@ -264,15 +302,25 @@ function renderInput() {
   disarm(btn);
   const tooManyCustomTabs = customMode && n * customTemplates.length > customTabLimit(settings.delay);
   btn.disabled = openingCustomTabs || !n || (customMode && (!!customUrlError || tooManyCustomTabs));
-  $('openLabel').textContent = customMode
+  $('openLabel').textContent = blogMode
+    ? n ? `Check ${plural(n, 'blog')}` : 'Check blogs'
+    : customMode
     ? n && !customUrlError && !tooManyCustomTabs ? `Open ${plural(n * customTemplates.length, 'URL tab')}` : 'Open custom URL tabs'
     : n ? `Open ${plural(Math.min(n, MAX_ITEMS), 'tab')}` : 'Open tabs';
-  $('input').placeholder = customMode
+  $('input').placeholder = blogMode
+    ? 'example.com\nblog.example.org\nOne website per line, or separated by commas'
+    : customMode
     ? 'example.com\nOne domain per line, or separated by commas'
     : 'example.com\nhttps://www.example.com/blog/post\nOne per line, or separated by commas';
 }
 
 async function openTabs() {
+  if (toolMode === 'blog') {
+    // No await before this call: Chrome only shows the website-access prompt straight from a click.
+    if (await blog.check(parsed.items)) showView('results');
+    else if (blog.running()) showView('results');
+    return;
+  }
   if (toolMode === 'custom') return openCustomTabs();
   const btn = $('openBtn');
   const targets = parsed.items.slice(0, MAX_ITEMS);
@@ -403,17 +451,20 @@ async function saveCustomUrls() {
 }
 
 async function setToolMode(mode) {
-  if (!['index', 'custom'].includes(mode) || mode === toolMode) return;
+  if (!TOOLS.includes(mode) || mode === toolMode) return;
   const previous = toolMode;
   toolMode = mode;
   renderSettings();
   renderInput();
+  showPanes();
+  if (mode === 'blog') blog.render();
   try {
     await chrome.storage.local.set({ toolMode });
   } catch (e) {
     toolMode = previous;
     renderSettings();
     renderInput();
+    showPanes();
     toast(`Could not save tool selection: ${e.message}`);
   }
 }
@@ -695,9 +746,7 @@ function renderResults() {
   for (const { d } of list) counts[d.group]++;
   renderExportFields();
 
-  const pill = $('resCount');
-  pill.hidden = !list.length;
-  pill.textContent = String(list.length);
+  updatePill();
 
   if (filter !== 'all' && !counts[filter]) filter = 'all';
 
@@ -940,7 +989,7 @@ function bind() {
   });
   $('openBtn').addEventListener('click', openTabs);
 
-  for (const seg of document.querySelectorAll('.seg')) {
+  for (const seg of document.querySelectorAll('.seg[data-key]')) {
     seg.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -948,7 +997,7 @@ function bind() {
       saveSetting(seg.dataset.key, v);
     });
   }
-  for (const sw of document.querySelectorAll('.switch')) sw.addEventListener('change', () => saveSetting(sw.dataset.key, sw.checked));
+  for (const sw of document.querySelectorAll('.switch[data-key]')) sw.addEventListener('change', () => saveSetting(sw.dataset.key, sw.checked));
   $('options').addEventListener('toggle', (e) => chrome.storage.local.set({ optionsOpen: e.target.open }));
 
   $('thisTab').addEventListener('click', () => convert('selected'));
@@ -1052,7 +1101,7 @@ async function init() {
     chrome.windows.getCurrent(),
   ]);
   settings = withDefaults(local.settings);
-  toolMode = local.toolMode === 'custom' ? 'custom' : 'index';
+  toolMode = TOOLS.includes(local.toolMode) ? local.toolMode : 'index';
   const customUrlsText = storedCustomUrls(local.customUrls);
   $('customUrls').value = customUrlsText;
   const validFieldKeys = new Set(CUSTOM_EXPORT_FIELDS.map(({ key }) => key));
@@ -1079,12 +1128,28 @@ async function init() {
   if (!$('input').value) $('input').value = local.draft || ''; // never clobber text typed during start-up
   $('options').open = !!local.optionsOpen;
 
+  blog = createBlogMode({
+    $, h, icon, toast, plural, send,
+    // Blog options or results changed: the button text, time estimate and Results count follow.
+    onChange: () => {
+      if (toolMode === 'blog') {
+        $('optSummary').textContent = blogSummary();
+        if (currentView === 'check') renderInput();
+      }
+      updatePill();
+    },
+  });
+  await blog.load();
+
   bind();
+  blog.bind();
+  blog.renderOptions();
   renderSettings();
   renderInput();
   renderResults();
+  blog.render();
   await loadTabs();
-  showView(results.running || results.notice ? 'results' : 'check');
+  showView((toolMode === 'blog' ? blog.running() : results.running || results.notice) ? 'results' : 'check');
 }
 
 init();

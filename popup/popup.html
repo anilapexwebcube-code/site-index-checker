@@ -20,6 +20,10 @@
     <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.2M12 17h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
     <symbol id="i-empty" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M15.4 15.4 20.5 20.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-blog" viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 3.5V8h5M9 12.5h7M9 16h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 20c.6-3.6 3.4-5.5 7-5.5s6.400 1.900 7 5.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 4h7.500l8.500 8.500-7.500 7.500L4 11.500z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8.300" cy="8.300" r="1.300" fill="currentColor"/></symbol>
     <symbol id="i-audit" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m8.8 12 2.2 2.2 4.2-4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-xlsx" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m9 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   </svg>
@@ -37,12 +41,14 @@
       <button id="dashBtn" type="button" class="head-btn" title="Open the site audit dashboard" aria-label="Open the site audit dashboard"><svg><use href="#i-grid"/></svg></button>
     </header>
 
+    <div class="tool-picker" role="group" aria-label="Choose a tool">
+      <button type="button" data-tool="index" aria-pressed="true" title="Open site: searches and see which sites are indexed">Indexing checker</button>
+      <button type="button" data-tool="blog" aria-pressed="false" title="Last post, category, author and Google index for each site">Blog checker</button>
+      <button type="button" data-tool="custom" aria-pressed="false" title="Open your own URL templates for each domain">Custom URLs</button>
+    </div>
+
     <!-- CHECK -->
     <main id="view-check" class="view">
-      <div class="tool-picker" role="group" aria-label="Choose a tool">
-        <button type="button" data-tool="index" aria-pressed="true">Indexing checker</button>
-        <button type="button" data-tool="custom" aria-pressed="false">Open custom URLs</button>
-      </div>
 
       <div id="quick" class="quick">
         <button id="thisTab" type="button" class="quick-btn">
@@ -111,6 +117,57 @@
             </div>
           </div>
         </div>
+        <div id="blogOptions" class="opt-body" hidden>
+          <div class="row">
+            <span class="row-text">Posts per site<small>How many of the newest posts to read</small></span>
+            <div class="seg" data-blog="posts" role="radiogroup" aria-label="Posts per site">
+              <button type="button" data-v="1">1</button>
+              <button type="button" data-v="3">3</button>
+              <button type="button" data-v="5">5</button>
+              <button type="button" data-v="10">10</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="row-text">Or by period<small>Every post of the last months, up to 50 a site</small></span>
+            <div class="seg" data-blog="period" role="radiogroup" aria-label="Posts of the last months">
+              <button type="button" data-v="0">Off</button>
+              <button type="button" data-v="1" title="1 month">1m</button>
+              <button type="button" data-v="2" title="2 months">2m</button>
+              <button type="button" data-v="3" title="3 months">3m</button>
+              <button type="button" data-v="6" title="6 months">6m</button>
+              <button type="button" data-v="12" title="12 months">12m</button>
+            </div>
+          </div>
+          <label class="row">
+            <span class="row-text">Is the post in Google?<small id="blogIndexHint">One <code>site:</code> search per post</small></span>
+            <input type="checkbox" class="switch" data-blog="postIndex" />
+          </label>
+          <label class="row">
+            <span class="row-text">Indexed pages of the site<small>One <code>site:</code> search per website</small></span>
+            <input type="checkbox" class="switch" data-blog="siteIndex" />
+          </label>
+          <label class="row">
+            <span class="row-text">Group tabs<small>Keep the Blog Checker and Google tabs in one tab group</small></span>
+            <input type="checkbox" class="switch" data-key="group" />
+          </label>
+          <label class="row">
+            <span class="row-text">Open in a new window<small>The check runs in its own window, away from your tabs</small></span>
+            <input type="checkbox" class="switch" data-key="newWindow" />
+          </label>
+          <label class="row">
+            <span class="row-text">Auto-solve Google's captcha<small>With the free Buster extension - 2 tries, then it's yours to solve</small></span>
+            <input type="checkbox" class="switch" data-key="buster" />
+          </label>
+          <div class="row">
+            <span class="row-text">Delay between Google searches<small>Longer is slower but gets fewer captchas</small></span>
+            <div class="seg" data-blog="googleDelay" role="radiogroup" aria-label="Delay between Google searches">
+              <button type="button" data-v="2000">2s</button>
+              <button type="button" data-v="3000">3s</button>
+              <button type="button" data-v="5000">5s</button>
+              <button type="button" data-v="8000">8s</button>
+            </div>
+          </div>
+        </div>
         <div id="customOptions" class="opt-body" hidden>
           <div class="row">
             <span class="row-text">Search engine</span>
@@ -155,6 +212,17 @@
 
     <!-- RESULTS -->
     <main id="view-results" class="view" hidden>
+      <div id="blogPane" class="pane" hidden>
+        <div id="blogBanner" class="banner" hidden></div>
+        <div id="blogFilters" class="filters" role="tablist"></div>
+        <ul id="blogList" class="results blog-list"></ul>
+        <div id="blogEmpty" class="empty" hidden>
+          <span class="empty-ico"><svg><use href="#i-blog"/></svg></span>
+          <b>No blogs checked yet</b>
+          <span>Paste websites on the Check tab and press <b>Check blogs</b>. You get the last post, its date, author, category and whether Google has it.</span>
+        </div>
+      </div>
+      <div id="indexPane" class="pane">
       <div id="banner" class="banner" hidden></div>
       <details id="exportFields" class="export-fields" hidden>
         <summary>
@@ -171,6 +239,7 @@
         <b>No checks yet</b>
         <span>Paste domains on the Check tab, or use <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> on any page.</span>
       </div>
+      </div>
     </main>
 
     <footer class="bottom">
@@ -186,6 +255,12 @@
         <button id="copyBtn" type="button" class="btn"><svg><use href="#i-copy"/></svg><span>Copy</span></button>
         <button id="closeBtn" type="button" class="btn"><svg><use href="#i-close"/></svg><span id="closeLabel">Close tabs</span></button>
         <button id="clearBtn" type="button" class="btn danger"><svg><use href="#i-trash"/></svg><span>Clear</span></button>
+      </div>
+      <div id="foot-blog" class="foot actions" hidden>
+        <button id="blogExcel" type="button" class="btn" title="Download these blog results as an Excel file (Sites, Posts, Summary)"><svg><use href="#i-xlsx"/></svg><span>Excel</span></button>
+        <button id="blogCopy" type="button" class="btn" title="Copy the table to paste into Google Sheets or Excel"><svg><use href="#i-copy"/></svg><span>Copy</span></button>
+        <button id="blogFull" type="button" class="btn" title="Open the Blog Checker page: sortable table, search, every detail"><svg><use href="#i-open"/></svg><span>Full view</span></button>
+        <button id="blogClear" type="button" class="btn danger"><svg><use href="#i-trash"/></svg><span>Clear</span></button>
       </div>
       <p style="margin:6px 0 0;font-size:10.5px;opacity:.6;text-align:center">Usage events/counts and your Chrome email go to Vefogix Studio; checked sites aren't sent.</p>
     </footer>

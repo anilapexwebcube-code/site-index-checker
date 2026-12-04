@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Index Checker – site: Search & Publisher Site Audit",
   "short_name": "Index Checker",
-  "version": "2.2.0",
+  "version": "2.5.2",
   "description": "Bulk Google site: checks plus a full publisher-site audit: live status, domain expiry and age, indexed pages, parked/noindex detection and Excel export.",
   "minimum_chrome_version": "116",
   "permissions": [

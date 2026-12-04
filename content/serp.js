@@ -152,6 +152,21 @@
     return /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\d{0,3}\./, '') : null;
   }
 
+  // Full address of a result on the target site (Google's /url?q= wrapper is unwrapped), or null.
+  function realUrl(href) {
+    try {
+      let u = new URL(href, location.href);
+      if (u.hostname === location.hostname) {
+        const to = google && u.pathname === '/url' ? u.searchParams.get('q') || u.searchParams.get('url') : null;
+        if (!to || !/^https?:/i.test(to)) return null;
+        u = new URL(to);
+      }
+      return /^https?:$/.test(u.protocol) ? u.href.split('#')[0] : null;
+    } catch {
+      return null;
+    }
+  }
+
   // The green display URL under the title: "https://en.wikipedia.org › wiki › India".
   function citeHost(a) {
     const cite = a.querySelector('cite') || a.closest('[data-hveid], .g, li')?.querySelector('cite');
@@ -182,14 +197,18 @@
     // A site: query only returns pages from that site, so a result whose address can't be
     // read still counts. Results that clearly belong elsewhere (spelling corrections) don't.
     const seen = new Set();
+    const urls = []; // addresses of the results, for the Blog Checker's "is this exact post indexed?"
     let count = 0;
     let elsewhere = 0;
     for (const a of links) {
       if (!a || seen.has(a)) continue;
       seen.add(a);
       const host = realHost(a.getAttribute('href')) || citeHost(a);
-      if (!host || onTarget(host)) count++;
-      else elsewhere++;
+      if (!host || onTarget(host)) {
+        count++;
+        const url = realUrl(a.getAttribute('href'));
+        if (url && urls.length < 20) urls.push(url);
+      } else elsewhere++;
     }
     // Bing sometimes ignores site: and lists other websites; that says nothing about the target.
     if (!count && elsewhere && !google) return { state: 'unknown' };
@@ -208,6 +227,7 @@
     return {
       state: 'indexed',
       count,
+      urls,
       total: totalFrom(document.querySelector(google ? '#result-stats' : '.sb_count')),
       more: !!document.querySelector(google ? '#pnnext' : 'a.sb_pagN'),
     };
