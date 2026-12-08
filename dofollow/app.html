@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dofollow Nofollow Checker · Vefogix Studio</title>
+  <link rel="icon" href="../icons/icon32.png">
+  <link rel="stylesheet" href="../ui/theme.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="../icons/icon48.png" alt="" width="28" height="28">
+      <div>
+        <h1>Dofollow Nofollow Checker</h1>
+        <p>Check in bulk whether your backlinks are dofollow, nofollow, sponsored or UGC</p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card input-card">
+      <div class="field">
+        <label for="target">Your website <span class="hint">the site the backlinks should point to</span></label>
+        <input id="target" type="text" placeholder="example.com" autocomplete="off" spellcheck="false">
+        <p class="help" id="targetHelp">Leave empty to only count dofollow / nofollow outbound links on each page.</p>
+      </div>
+      <div class="field grow">
+        <label for="urls">Pages to check <span class="hint">one URL per line</span> <span class="count" id="urlCount"></span></label>
+        <textarea id="urls" rows="7" spellcheck="false" placeholder="https://blog-site.com/my-guest-post/&#10;https://another-site.com/article&#10;&#10;Different target per page? Put it after the URL:&#10;https://site.com/post   client-site.com"></textarea>
+      </div>
+      <div class="actions">
+        <button id="run" class="btn primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+          <span>Check links</span>
+        </button>
+        <button id="stop" class="btn danger" hidden>Stop</button>
+        <label class="btn ghost file">
+          <input id="file" type="file" accept=".csv,.xlsx,.txt,.tsv" hidden>
+          Import CSV / Excel
+        </label>
+        <button id="clear" class="btn ghost">Clear</button>
+        <span class="drop-hint">or drop a file anywhere</span>
+      </div>
+    </section>
+
+    <section id="results" hidden>
+      <div class="progress" id="progress" hidden>
+        <div class="bar"><i id="bar"></i></div>
+        <span id="progressText"></span>
+      </div>
+
+      <div class="cards" id="cards"></div>
+
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Search pages, anchors, notes…" autocomplete="off">
+        <div class="spacer"></div>
+        <button id="retry" class="btn ghost" hidden title="Check the failed pages again"></button>
+        <button id="deep" class="btn ghost" hidden title="Opens the remaining pages in a minimized window and reads the fully rendered page. Slower, but gets past bot protection and JavaScript-built pages."></button>
+        <button id="copy" class="btn ghost" title="Copy the visible rows (paste into Google Sheets or Excel)">Copy</button>
+        <button id="csv" class="btn ghost">CSV</button>
+        <button id="xlsx" class="btn primary small">Export Excel</button>
+      </div>
+
+      <div class="table-wrap card">
+        <table>
+          <thead>
+            <tr>
+              <th class="c-n">#</th>
+              <th class="c-page">Page</th>
+              <th class="c-status">Link type</th>
+              <th class="c-rel">rel</th>
+              <th class="c-anchor">Anchor text</th>
+              <th class="c-href">Links to</th>
+              <th class="c-http">HTTP</th>
+              <th class="c-notes">Notes</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>No rows match this filter.</div>
+        <button class="btn ghost more" id="more" hidden></button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+  <div class="dropzone" id="dropzone" hidden><div>Drop the file to import its URLs</div></div>
+
+  <script src="core.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

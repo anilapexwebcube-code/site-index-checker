@@ -1,4 +1,40 @@
-# Index Checker – site: Search & Publisher Site Audit (Chrome extension)
+# Vefogix Studio (Chrome extension)
+
+Several SEO tools in one extension. The first time you click the toolbar icon you **choose a tool**;
+after that the icon opens the tool you used last. To change, click the **switch** button
+(two arrows) at the top of either tool.
+
+| Tool | What it does |
+| --- | --- |
+| **Indexing Checker** | Bulk Google `site:` checks and the Publisher Site Audit dashboard. Documented below. |
+| **Blog Checker** | Last post, category, author and Google index status for a list of sites. Documented below. |
+| **Custom URLs** | Opens your own URL templates for each domain. |
+| **Dofollow Nofollow Checker** | Green **DO** / red **NO** badge on every link of the page, a list of the links on the current page, and a bulk backlink checker with Excel export. See [Dofollow Nofollow Checker](#dofollow-nofollow-checker). |
+
+The folder is still called `site-index-checker`; only the extension's name and icon changed.
+
+## Dofollow Nofollow Checker
+
+Files live in `dofollow/`. It does not touch any Index Checker code or data (its settings are
+stored under `dfnf:*` keys, the chosen tool under `vs:tool`).
+
+- **Badges on links:** switch on *Show DO / NO badges on links* in its popup. The first time,
+  Chrome asks for access to websites; after that every page shows the badges (`Alt+Shift+D`
+  turns them on or off). `nofollow`, `sponsored` and `ugc` all count as NO, and so does a
+  page-level robots `nofollow`. Filters: *Only DO / Only NO*, *External / Internal*.
+  The badge script is registered only while badges are on, so with badges off nothing runs on
+  web pages.
+- **Links on this page:** counts and a searchable list, with Copy / CSV.
+- **Bulk checker** (button in the popup): paste backlink pages and your website; each page is
+  reported as Dofollow, Nofollow, Mixed or Link not found, with anchor text, `rel`, HTTP status
+  and robots directives. *Deep check* re-reads blocked or JavaScript-built pages in a minimized
+  window.
+
+Tests: `npm i --no-save jsdom && node tests/dofollow/core.test.mjs`
+
+---
+
+# Index Checker – site: Search & Publisher Site Audit
 
 Two tools in one extension:
 

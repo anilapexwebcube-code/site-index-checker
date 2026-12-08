@@ -178,6 +178,9 @@ function renderSettings() {
   for (const button of document.querySelectorAll('.tool-picker button')) {
     button.setAttribute('aria-pressed', String(button.dataset.tool === toolMode));
   }
+  // The tool is chosen on the Vefogix Studio switch screen; the header names the one in use.
+  $('brandName').textContent = toolMode === 'blog' ? 'Blog Checker' : toolMode === 'custom' ? 'Custom URLs' : 'Index Checker';
+  $('brandSub').innerHTML = toolMode === 'blog' ? 'Last post &amp; index status' : toolMode === 'custom' ? 'Your URL templates' : 'Bulk <code>site:</code> search';
 }
 
 /** Blog checker options in one line: its own (posts, Google checks) plus the shared tab options. */

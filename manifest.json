@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Index Checker – site: Search & Publisher Site Audit",
-  "short_name": "Index Checker",
-  "version": "2.5.2",
-  "description": "Bulk Google site: checks plus a full publisher-site audit: live status, domain expiry and age, indexed pages, parked/noindex detection and Excel export.",
+  "name": "Vefogix Studio",
+  "short_name": "Vefogix Studio",
+  "version": "3.0.0",
+  "description": "SEO tools in one extension: Index Checker (bulk site: checks, publisher site audit, blog checker) and Dofollow Nofollow Checker (DO / NO link badges, bulk backlink checker).",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",
@@ -13,7 +13,9 @@
     "contextMenus",
     "identity",
     "identity.email",
-    "debugger"
+    "debugger",
+    "activeTab",
+    "scripting"
   ],
   "optional_host_permissions": [
     "<all_urls>"
@@ -68,18 +70,24 @@
       "suggested_key": {
         "default": "Alt+Shift+I"
       },
-      "description": "Open Index Checker"
+      "description": "Open Vefogix Studio"
     },
     "check-current-tab": {
       "suggested_key": {
         "default": "Alt+Shift+S"
       },
       "description": "Reload the current tab as a site: search"
+    },
+    "toggle-badges": {
+      "suggested_key": {
+        "default": "Alt+Shift+D"
+      },
+      "description": "Dofollow checker: show / hide DO and NO badges on links"
     }
   },
   "action": {
-    "default_popup": "popup/popup.html",
-    "default_title": "Index Checker (site:)",
+    "default_popup": "popup/home.html",
+    "default_title": "Vefogix Studio",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

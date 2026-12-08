@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Vefogix Studio</title>
+  <link rel="stylesheet" href="../ui/theme.css" />
+  <link rel="stylesheet" href="home.css" />
+</head>
+<body>
+  <!-- Opens the tool used last time. The chooser below shows on first use, or from "Switch tool". -->
+  <div id="chooser" hidden>
+    <header>
+      <img src="../icons/icon48.png" alt="" width="30" height="30" />
+      <div>
+        <b>Vefogix Studio</b>
+        <span id="sub">Choose a tool to get started</span>
+      </div>
+    </header>
+
+    <main>
+      <button type="button" class="tool blue" data-tool="index">
+        <span class="ico"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.4 15.4 20.5 20.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="m7.6 10.7 2 2 3.7-4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="body"><b>Indexing Checker</b><small>Bulk site: search and site audit</small></span>
+        <em class="current" hidden>Current</em>
+        <svg class="go" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+
+      <button type="button" class="tool violet" data-tool="blog">
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 3.5V8h5M9 12.500h7M9 16h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="body"><b>Blog Checker</b><small>Last post, author and index status</small></span>
+        <em class="current" hidden>Current</em>
+        <svg class="go" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+
+      <button type="button" class="tool amber" data-tool="custom">
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="body"><b>Custom URLs</b><small>Open your own URL templates per domain</small></span>
+        <em class="current" hidden>Current</em>
+        <svg class="go" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+
+      <button type="button" class="tool green" data-tool="dofollow">
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.600l-1.200 1.200M14 10a4.500 4.500 0 0 0-6.400 0l-3 3A4.500 4.500 0 0 0 11 19.400l1.200-1.200" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="body"><b>Dofollow Nofollow Checker</b><small>DO / NO badges and bulk backlink check</small></span>
+        <em class="current" hidden>Current</em>
+        <svg class="go" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </main>
+
+    <footer>
+      <svg viewBox="0 0 24 24"><path d="M7 4 3.5 7.5 7 11M3.5 7.5h13M17 13l3.500 3.500L17 20M20.500 16.500h-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Switch any time with this button at the top of each tool.
+    </footer>
+  </div>
+
+  <script type="module" src="home.js"></script>
+</body>
+</html>

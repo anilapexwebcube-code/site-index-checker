@@ -986,3 +986,49 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const target = toTarget(source, info.menuItemId === 'domain' ? { ...settings, domainOnly: true } : settings);
   if (target) await enqueue([{ target, via: beside }]);
 });
+
+// ---------- Dofollow Nofollow Checker: DO / NO badges on links ----------
+// The badge script is registered only while the user has badges switched on AND has granted
+// access to websites, so the extension's install-time permissions stay as they were.
+
+const DFNF_KEY = 'dfnf:overlay';
+const DFNF_SCRIPT = 'dfnf-overlay';
+const DFNF_FILES = ['dofollow/core.js', 'dofollow/overlay.js'];
+const DFNF_MATCHES = ['http://*/*', 'https://*/*'];
+
+let dfnfQueue = Promise.resolve();
+function syncBadges() {
+  dfnfQueue = dfnfQueue.then(async () => {
+    try {
+      const cfg = (await chrome.storage.local.get(DFNF_KEY))[DFNF_KEY] || {};
+      const want = !!cfg.enabled && (await chrome.permissions.contains({ origins: ['<all_urls>'] }));
+      const have = (await chrome.scripting.getRegisteredContentScripts({ ids: [DFNF_SCRIPT] })).length > 0;
+      if (want && !have) {
+        await chrome.scripting.registerContentScripts([
+          { id: DFNF_SCRIPT, js: DFNF_FILES, matches: DFNF_MATCHES, runAt: 'document_idle', persistAcrossSessions: true },
+        ]);
+        // Pages that are already open get their badges now, without a reload.
+        for (const tab of await chrome.tabs.query({ url: DFNF_MATCHES })) {
+          chrome.scripting.executeScript({ target: { tabId: tab.id }, files: DFNF_FILES }).catch(() => {});
+        }
+      } else if (!want && have) {
+        await chrome.scripting.unregisterContentScripts({ ids: [DFNF_SCRIPT] });
+      }
+    } catch { /* scripting unavailable or tab gone: try again on the next change */ }
+  });
+  return dfnfQueue;
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[DFNF_KEY]) syncBadges();
+});
+chrome.permissions.onAdded.addListener(syncBadges);
+chrome.permissions.onRemoved.addListener(syncBadges);
+chrome.runtime.onInstalled.addListener(syncBadges);
+chrome.runtime.onStartup.addListener(syncBadges);
+
+chrome.commands.onCommand.addListener(async (command) => {
+  if (command !== 'toggle-badges') return;
+  const cfg = (await chrome.storage.local.get(DFNF_KEY))[DFNF_KEY] || {};
+  await chrome.storage.local.set({ [DFNF_KEY]: { ...cfg, enabled: !cfg.enabled } });
+});

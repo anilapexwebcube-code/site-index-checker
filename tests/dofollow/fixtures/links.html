@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Fixture: mixed links</title>
+  <base href="https://publisher.test/blog/">
+</head>
+<body>
+  <a href="https://target.com/">Plain dofollow</a>
+  <a href="https://www.target.com/page/" rel="noopener noreferrer">Dofollow with noopener</a>
+  <a href="//target.com/a" rel="NoFollow">Nofollow uppercase</a>
+  <a href="https://shop.target.com/x" rel="sponsored">Sponsored subdomain</a>
+  <a href="https://target.com/b" rel="ugc,nofollow">UGC comma separated</a>
+  <a href="https://target.com/img"><img src="x.png" alt="Logo alt"></a>
+  <a href="https://nottarget.com/">Other site</a>
+  <a href="https://target.com.evil.org/">Lookalike host</a>
+  <a href="/internal">Internal relative</a>
+  <a href="#top">Fragment</a>
+  <a href="mailto:a@target.com">Mail</a>
+  <a href="javascript:void(0)">JS</a>
+  <!-- <a href="https://target.com/commented">Commented out</a> -->
+  <noscript><a href="https://target.com/noscript">Noscript only</a></noscript>
+</body>
+</html>

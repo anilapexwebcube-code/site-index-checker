@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Dofollow Nofollow Checker</title>
+  <link rel="stylesheet" href="../ui/theme.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="../icons/icon48.png" alt="" width="24" height="24">
+    <div class="title">
+      <b>Dofollow Nofollow Checker</b>
+      <span id="host">This page</span>
+    </div>
+    <a class="switch-tool" href="../popup/home.html#choose" title="Switch tool (Vefogix Studio)" aria-label="Switch tool"><svg viewBox="0 0 24 24"><path d="M7 4 3.5 7.5 7 11M3.5 7.5h13M17 13l3.5 3.5L17 20M20.5 16.5h-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <button id="bulk" class="btn primary" title="Check a list of backlink pages at once">Bulk checker</button>
+  </header>
+
+  <section class="badges">
+    <label class="switch">
+      <input id="enabled" type="checkbox">
+      <i></i>
+      <span><b>Show DO / NO badges on links</b><small id="switchHint">On every website, right on the link · Alt+Shift+D</small></span>
+    </label>
+    <div class="opts" id="opts">
+      <span class="opt-label">Badges</span>
+      <div class="seg" id="optShow">
+        <button data-v="all">All</button>
+        <button data-v="do" class="do">Only DO</button>
+        <button data-v="no" class="no">Only NO</button>
+      </div>
+      <span class="opt-label">Links</span>
+      <div class="seg" id="optScope">
+        <button data-v="all">All</button>
+        <button data-v="external">External</button>
+        <button data-v="internal">Internal</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="message" class="message" hidden></div>
+
+  <div id="content" hidden>
+    <div id="banner" class="banner" hidden></div>
+
+    <div class="section-title">Links on this page <span>tap a card to filter the list</span></div>
+    <div class="stats">
+      <button class="stat df" data-type="follow"><b id="nFollow">0</b><span>Dofollow</span></button>
+      <button class="stat nf" data-type="nofollow"><b id="nNofollow">0</b><span>Nofollow</span></button>
+      <button class="stat ex" data-scope="external"><b id="nExternal">0</b><span>External</span></button>
+      <button class="stat in" data-scope="internal"><b id="nInternal">0</b><span>Internal</span></button>
+    </div>
+
+    <div class="filters">
+      <div class="seg" id="segType">
+        <button data-v="all" class="on">All</button>
+        <button data-v="follow" class="do">Dofollow</button>
+        <button data-v="nofollow" class="no">Nofollow</button>
+      </div>
+      <div class="seg" id="segScope">
+        <button data-v="all" class="on">All</button>
+        <button data-v="external">External</button>
+        <button data-v="internal">Internal</button>
+      </div>
+    </div>
+    <input id="search" type="search" placeholder="Search anchor or URL…" autocomplete="off">
+
+    <ul id="list"></ul>
+    <div id="empty" class="empty" hidden>No links match.</div>
+
+    <footer>
+      <span class="spacer"></span>
+      <span id="shown"></span>
+      <button id="copy" class="btn">Copy</button>
+      <button id="csv" class="btn">CSV</button>
+    </footer>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

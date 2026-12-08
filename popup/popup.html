@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Index Checker</title>
+  <title>Index Checker · Vefogix Studio</title>
   <link rel="stylesheet" href="../ui/theme.css" />
   <link rel="stylesheet" href="popup.css" />
 </head>
@@ -32,16 +32,17 @@
     <header class="top">
       <div class="brand">
         <span class="logo"><svg><use href="#i-logo"/></svg></span>
-        <div class="brand-text"><b>Index Checker</b><small>Bulk <code>site:</code> search</small></div>
+        <div class="brand-text"><b id="brandName">Index Checker</b><small id="brandSub">Bulk <code>site:</code> search</small></div>
       </div>
       <nav class="tabs" role="tablist">
         <button type="button" role="tab" data-view="check" aria-selected="true">Check</button>
         <button type="button" role="tab" data-view="results" aria-selected="false">Results<span id="resCount" class="pill" hidden>0</span></button>
       </nav>
+      <a id="switchTool" class="head-btn" href="home.html#choose" title="Switch tool (Vefogix Studio)" aria-label="Switch tool"><svg viewBox="0 0 24 24"><path d="M7 4 3.5 7.5 7 11M3.5 7.5h13M17 13l3.5 3.5L17 20M20.5 16.5h-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <button id="dashBtn" type="button" class="head-btn" title="Open the site audit dashboard" aria-label="Open the site audit dashboard"><svg><use href="#i-grid"/></svg></button>
     </header>
 
-    <div class="tool-picker" role="group" aria-label="Choose a tool">
+    <div class="tool-picker" role="group" aria-label="Choose a tool" hidden>
       <button type="button" data-tool="index" aria-pressed="true" title="Open site: searches and see which sites are indexed">Indexing checker</button>
       <button type="button" data-tool="blog" aria-pressed="false" title="Last post, category, author and Google index for each site">Blog checker</button>
       <button type="button" data-tool="custom" aria-pressed="false" title="Open your own URL templates for each domain">Custom URLs</button>
