@@ -87,6 +87,16 @@ async function fetchPage(url) {
   }
 }
 
+/**
+ * Pages are only read, never run, but Chrome still reports every inline handler it meets while
+ * parsing (onclick="…", onload="…") as a blocked Content Security Policy violation on the
+ * extension's Errors page. Renaming those attributes first keeps the log clean; links, rel
+ * values and text are not touched.
+ */
+function disarm(html) {
+  return html.replace(/(\s)on([a-z]{3,24}\s*=)/gi, '$1data-dfnf-on$2');
+}
+
 const BLOCK_STATUS = new Set([401, 403, 406, 429, 503]);
 const CHALLENGE_RE = /just a moment|attention required|access denied|verify(ing)? (that )?you are (a )?human|captcha|are you a robot|checking your browser/i;
 
@@ -189,7 +199,7 @@ export async function checkPage(url, target) {
 
   let data = null;
   if (page.html) {
-    const doc = new DOMParser().parseFromString(page.html, 'text/html');
+    const doc = new DOMParser().parseFromString(disarm(page.html), 'text/html');
     data = DFNF.collect(doc, page.finalUrl);
   }
 
