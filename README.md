@@ -2,7 +2,7 @@
 
 Several SEO tools in one extension. The first time you click the toolbar icon you **choose a tool**;
 after that the icon opens the tool you used last. To change, click the **switch** button
-(two arrows) at the top of either tool.
+(two arrows) at the top of any tool.
 
 | Tool | What it does |
 | --- | --- |
@@ -10,6 +10,7 @@ after that the icon opens the tool you used last. To change, click the **switch*
 | **Blog Checker** | Last post, category, author and Google index status for a list of sites. Documented below. |
 | **Custom URLs** | Opens your own URL templates for each domain. |
 | **Dofollow Nofollow Checker** | Green **DO** / red **NO** badge on every link of the page, a list of the links on the current page, and a bulk backlink checker with Excel export. See [Dofollow Nofollow Checker](#dofollow-nofollow-checker). |
+| **Broken Link Checker** | Broken links, soft 404s, redirects and expired domains: on the current page, across a whole website (crawl), or for a list of pages / URLs. See [Broken Link Checker](#broken-link-checker). |
 
 The folder is still called `site-index-checker`; only the extension's name and icon changed.
 
@@ -31,6 +32,41 @@ stored under `dfnf:*` keys, the chosen tool under `vs:tool`).
   window.
 
 Tests: `npm i --no-save jsdom && node tests/dofollow/core.test.mjs`
+
+## Broken Link Checker
+
+Files live in `brokenlinks/` (pages) and `lib/links.js` (the checker, also runs in Node).
+Settings are stored under `bl:opts`, the last results under `bl:last`.
+
+- **Popup (this page):** checks every link, image, script and stylesheet on the open tab, as the
+  page is shown (links added by scripts count). *Highlight on page* outlines them on the page:
+  red broken, orange soft 404 / redirect, green OK. *Crawl this site* opens the full checker.
+- **Full page (Bulk checker)**, three modes:
+  - *Crawl websites:* follows internal links from the homepage (plus the sitemap, respecting
+    robots.txt) up to 100 – 5,000 pages per site and a chosen depth, and checks every link on
+    them. A URL linked from many pages is checked once.
+  - *Check pages:* only the links on the pages you list (guest posts, resource pages).
+  - *Check URLs:* each URL itself (a backlink list, old URLs after a migration).
+- **What it finds:** broken (4xx, 5xx, redirect loops, sites that do not connect), **soft 404s**
+  ("page not found" pages that answer 200, deep URLs redirected to the homepage, parked
+  domains), **expired domains** (DNS lookup, then a registration lookup that says whether the
+  domain can be bought), broken **#anchor** links, and redirects with the full chain
+  (301 → 302 → 200). Bot protection, rate limits and timeouts are kept apart as *Unverified*,
+  not counted as broken; *Open unverified in browser* opens them in a minimized window as a real
+  visitor. X, Instagram, LinkedIn and similar sites hide pages from checkers, so their errors are
+  Unverified too.
+- **For each link:** anchor text, the page it is on, where on the page (content, nav, header,
+  footer, sidebar), follow / nofollow / sponsored / ugc, internal / external, and buttons to
+  open the page at that link, the Wayback Machine copy, or check again.
+- **Views:** Links (every occurrence), Unique URLs, Pages (problems per page). Search, type and
+  internal / external filters, sorting. Results are kept after closing the tab.
+- **Export:** Excel (Summary, Broken links, Unique URLs, Expired domains, Redirects, Pages, All
+  links), CSV of the current view, or Copy for Google Sheets. Import a list from CSV / Excel.
+
+Needs website access (asked on first use) and the `webRequest` permission, which only reads
+the redirect hops of the checker's own requests.
+
+Tests: `node --test tests/links.test.mjs` · real sites: `node tests/links-live.mjs crawl 40 example.com`
 
 ---
 

@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Vefogix Studio",
   "short_name": "Vefogix Studio",
-  "version": "3.0.0",
-  "description": "SEO tools in one extension: Index Checker (bulk site: checks, publisher site audit, blog checker) and Dofollow Nofollow Checker (DO / NO link badges, bulk backlink checker).",
+  "version": "3.1.0",
+  "description": "SEO tools: Index Checker, Blog Checker, site audit, Dofollow Nofollow Checker and Broken Link Checker with whole-site crawl.",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",
@@ -15,7 +15,8 @@
     "identity.email",
     "debugger",
     "activeTab",
-    "scripting"
+    "scripting",
+    "webRequest"
   ],
   "optional_host_permissions": [
     "<all_urls>"

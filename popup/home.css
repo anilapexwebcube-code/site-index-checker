@@ -22,6 +22,7 @@ main { padding: 12px 12px 10px; display: grid; gap: 7px; }
 .tool.violet { --c: #7c3aed; --s: rgba(124, 58, 237, .1); }
 .tool.amber { --c: #d97706; --s: rgba(217, 119, 6, .12); }
 .tool.green { --c: #16a34a; --s: rgba(22, 163, 74, .12); }
+.tool.red { --c: #dc2626; --s: rgba(220, 38, 38, .1); }
 .tool.is-current { border-color: var(--c); background: linear-gradient(0deg, var(--s), var(--s)), var(--surface); }
 
 .ico { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--s); color: var(--c); }
@@ -42,5 +43,6 @@ footer svg { width: 20px; height: 20px; padding: 3px; border-radius: 6px; backgr
   .tool.violet { --c: #c4a5ff; --s: rgba(196, 165, 255, .15); }
   .tool.amber { --c: #fbbf24; --s: rgba(251, 191, 36, .14); }
   .tool.green { --c: #4ade80; --s: rgba(74, 222, 128, .14); }
+  .tool.red { --c: #f87171; --s: rgba(248, 113, 113, .14); }
   .current { color: #0b1020; }
 }

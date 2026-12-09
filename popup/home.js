@@ -8,7 +8,8 @@
 const KEY = 'vs:tool';
 const MODE_KEY = 'toolMode';
 const INDEX_MODES = ['index', 'blog', 'custom'];
-const pageFor = (tool) => (tool === 'dofollow' ? '../dofollow/popup.html' : INDEX_MODES.includes(tool) ? 'popup.html' : null);
+const OWN_PAGES = { dofollow: '../dofollow/popup.html', broken: '../brokenlinks/popup.html' };
+const pageFor = (tool) => OWN_PAGES[tool] || (INDEX_MODES.includes(tool) ? 'popup.html' : null);
 
 const choosing = location.hash === '#choose';
 let current = null;
@@ -17,7 +18,7 @@ try {
   current = s[KEY] || null;
   // Inside the shared popup the mode can also change by itself (a "Blog check" from the
   // right-click menu, for example), so the stored mode is the truth for those three.
-  if (current && current !== 'dofollow') current = INDEX_MODES.includes(s[MODE_KEY]) ? s[MODE_KEY] : 'index';
+  if (current && !OWN_PAGES[current]) current = INDEX_MODES.includes(s[MODE_KEY]) ? s[MODE_KEY] : 'index';
 } catch { /* storage unavailable: just show the chooser */ }
 
 if (!choosing && pageFor(current)) {

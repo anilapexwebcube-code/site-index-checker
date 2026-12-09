@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Broken Link Checker · Vefogix Studio</title>
+  <link rel="icon" href="../icons/icon32.png">
+  <link rel="stylesheet" href="../ui/theme.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.6l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.4l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-broken" viewBox="0 0 24 24"><path d="M9.5 14.5 8 16a3.5 3.5 0 0 1-5-5l1.5-1.5M14.5 9.5 16 8a3.5 3.5 0 0 1 5 5l-1.5 1.5M8 3v2M3 8h2M16 21v-2M21 16h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z" fill="currentColor"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="brand">
+      <span class="logo"><svg><use href="#i-broken"/></svg></span>
+      <div>
+        <h1>Broken Link Checker</h1>
+        <p>Crawl whole websites or check pages and URLs in bulk: broken links, soft 404s, redirects and expired domains</p>
+      </div>
+    </div>
+    <div class="top-side">
+      <span id="savedInfo" class="saved"></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="card input-card">
+      <div class="modes" role="radiogroup" aria-label="What to check">
+        <button type="button" role="radio" data-mode="crawl"><b>Crawl websites</b><small>Every page of each site, and every link on them</small></button>
+        <button type="button" role="radio" data-mode="pages"><b>Check pages</b><small>Only the links on the pages you list</small></button>
+        <button type="button" role="radio" data-mode="urls"><b>Check URLs</b><small>The status of each URL itself (backlinks, lists)</small></button>
+      </div>
+
+      <div class="field">
+        <label for="input"><span id="inputLabel">Websites</span> <span class="count" id="inputCount"></span></label>
+        <textarea id="input" rows="6" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+
+      <div class="opt-grid">
+        <div class="opt">
+          <span class="opt-label">Check</span>
+          <div class="chips" id="kinds">
+            <button type="button" data-kind="link" aria-pressed="true">Links</button>
+            <button type="button" data-kind="image" aria-pressed="true">Images</button>
+            <button type="button" data-kind="res" aria-pressed="true">CSS &amp; JS</button>
+            <button type="button" data-kind="embed" aria-pressed="true">Iframes &amp; media</button>
+          </div>
+        </div>
+        <div class="opt">
+          <span class="opt-label">Which links</span>
+          <div class="seg" data-opt="scope">
+            <button type="button" data-v="all">All</button>
+            <button type="button" data-v="external">External</button>
+            <button type="button" data-v="internal">Internal</button>
+          </div>
+        </div>
+        <div class="opt crawl-only">
+          <span class="opt-label">Pages per site</span>
+          <div class="seg" data-opt="maxPages">
+            <button type="button" data-v="100">100</button>
+            <button type="button" data-v="500">500</button>
+            <button type="button" data-v="1000">1,000</button>
+            <button type="button" data-v="5000">5,000</button>
+          </div>
+        </div>
+        <div class="opt crawl-only">
+          <span class="opt-label">Depth</span>
+          <div class="seg" data-opt="maxDepth">
+            <button type="button" data-v="2" title="Homepage and the pages it links to, and one more step">2</button>
+            <button type="button" data-v="5">5</button>
+            <button type="button" data-v="10">10</button>
+            <button type="button" data-v="99" title="No depth limit">All</button>
+          </div>
+        </div>
+      </div>
+
+      <details class="more-opts" id="moreOpts">
+        <summary><svg><use href="#i-chev"/></svg>More options <span id="moreSummary" class="muted"></span></summary>
+        <div class="switches">
+          <label class="sw crawl-only"><input type="checkbox" data-opt="respectRobots"><span><b>Respect robots.txt</b><small>Skip pages the site asks crawlers not to visit</small></span></label>
+          <label class="sw crawl-only"><input type="checkbox" data-opt="sitemap"><span><b>Use the sitemap</b><small>Finds pages that no link points to (orphan pages)</small></span></label>
+          <label class="sw crawl-only"><input type="checkbox" data-opt="subdomains"><span><b>Include subdomains</b><small>blog.site.com counts as the same site</small></span></label>
+          <label class="sw"><input type="checkbox" data-opt="deadDomains"><span><b>Expired domain finder</b><small>For links that don't connect: DNS and registration lookup, shows domains you can buy</small></span></label>
+          <label class="sw not-urls"><input type="checkbox" data-opt="fragments"><span><b>Check #anchor links</b><small>Reports links to a #section that is not on the page</small></span></label>
+        </div>
+        <div class="opt-grid">
+          <div class="opt">
+            <span class="opt-label">Speed</span>
+            <div class="seg" data-opt="concurrency">
+              <button type="button" data-v="6" title="6 requests at a time, 2 per site">Gentle</button>
+              <button type="button" data-v="16" title="16 requests at a time, 4 per site">Normal</button>
+              <button type="button" data-v="32" title="32 requests at a time, 6 per site">Fast</button>
+            </div>
+          </div>
+          <div class="opt">
+            <span class="opt-label">Give up after</span>
+            <div class="seg" data-opt="timeout">
+              <button type="button" data-v="10000">10s</button>
+              <button type="button" data-v="20000">20s</button>
+              <button type="button" data-v="30000">30s</button>
+            </div>
+          </div>
+          <div class="opt grow">
+            <span class="opt-label">Skip URLs containing <small class="muted">comma separated, /regex/ works</small></span>
+            <input id="exclude" type="text" placeholder="/wp-admin, ?replytocom=, /tag/" spellcheck="false" autocomplete="off">
+          </div>
+        </div>
+      </details>
+
+      <div class="actions">
+        <button id="run" class="btn primary"><svg><use href="#i-play"/></svg><span id="runLabel">Start check</span></button>
+        <button id="stop" class="btn danger" hidden>Stop</button>
+        <label class="btn ghost file"><input id="file" type="file" accept=".csv,.xlsx,.txt,.tsv" hidden>Import CSV / Excel</label>
+        <button id="clear" class="btn ghost">Clear</button>
+        <span class="drop-hint">Ctrl + Enter to start · or drop a file anywhere</span>
+      </div>
+      <div id="access" class="banner warn" hidden>
+        <b>Website access is needed.</b> The checker reads the sites you list from your own browser. Press <b>Start check</b> and choose <b>Allow</b>.
+      </div>
+    </section>
+
+    <section id="results" hidden>
+      <div class="progress card" id="progress" hidden>
+        <div class="p-top"><b id="pTitle">Checking…</b><span id="pText"></span></div>
+        <div class="bar"><i id="bar"></i></div>
+        <div class="p-log" id="pLog"></div>
+      </div>
+
+      <div class="cards" id="cards"></div>
+
+      <div class="toolbar">
+        <div class="tabs" role="tablist" id="views">
+          <button type="button" role="tab" data-view="links">Links <span id="nLinks"></span></button>
+          <button type="button" role="tab" data-view="urls">Unique URLs <span id="nUrls"></span></button>
+          <button type="button" role="tab" data-view="pages">Pages <span id="nPages"></span></button>
+        </div>
+        <input id="search" type="search" placeholder="Search URL, anchor text, page…" autocomplete="off">
+        <select id="kindFilter" aria-label="Type">
+          <option value="">All types</option>
+          <option value="link">Links</option>
+          <option value="image">Images</option>
+          <option value="css">CSS</option>
+          <option value="js">Scripts</option>
+          <option value="iframe">Iframes</option>
+          <option value="media">Media</option>
+        </select>
+        <div class="seg small" id="sideFilter">
+          <button type="button" data-v="">All</button>
+          <button type="button" data-v="int">Internal</button>
+          <button type="button" data-v="ext">External</button>
+        </div>
+        <div class="spacer"></div>
+        <button id="recheck" class="btn ghost" hidden></button>
+        <button id="verify" class="btn ghost" hidden title="Opens these URLs in a minimized window, as a real visitor would, to get past bot protection"></button>
+        <button id="copy" class="btn ghost" title="Copy the rows in view (paste into Google Sheets or Excel)">Copy</button>
+        <button id="csv" class="btn ghost">CSV</button>
+        <button id="xlsx" class="btn primary small">Export Excel</button>
+      </div>
+
+      <div class="table-wrap card">
+        <table>
+          <thead id="thead"></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden></div>
+        <button class="btn ghost more" id="more" hidden></button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+  <div class="dropzone" id="dropzone" hidden><div>Drop the file to import its URLs</div></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
