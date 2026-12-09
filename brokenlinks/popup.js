@@ -3,7 +3,7 @@
 // it; this page only starts it and draws `bl:job` from chrome.storage.session.
 
 import { extractLinks, normalizeInput, urlKey } from '../lib/links.js';
-import { JOB_KEY } from '../lib/bl-job.js';
+import { FULL_KEY, JOB_KEY, rowsFromFull } from '../lib/bl-job.js';
 import { buildXlsx, download, stamp } from '../lib/xlsx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,7 +13,8 @@ const fmt = (n) => Number(n || 0).toLocaleString();
 const ALL_URLS = { origins: ['<all_urls>'] };
 const APP = chrome.runtime.getURL('brokenlinks/app.html');
 const PREFS = 'bl:popup';
-const MAX_SHOWN = 300;
+const MORE_STEP = 200; // rows drawn at a time; "Show more" draws the next ones
+let limit = MORE_STEP;
 const KIND_LABEL = { page: 'This page', urls: 'Check URLs', crawl: 'Crawl domain' };
 
 let tab = null;
@@ -34,7 +35,18 @@ function toast(text) {
   toastTimer = setTimeout(() => ($('toast').hidden = true), 2200);
 }
 
-const parseUrls = () => [...new Set(prefs.urls.split(/[\s,]+/).map(normalizeInput).filter(Boolean))];
+// One URL per line (or space separated). Not split on commas: a URL may contain one.
+const parseUrls = () => {
+  const seen = new Set();
+  const out = [];
+  for (const part of prefs.urls.split(/\s+/)) {
+    const url = normalizeInput(part);
+    if (!url || seen.has(urlKey(url))) continue;
+    seen.add(urlKey(url));
+    out.push(url);
+  }
+  return out;
+};
 
 // ---------- drawing ----------
 
@@ -125,20 +137,27 @@ function render() {
 
   // list
   const shown = items.filter((i) => (!filter ? true : filter === 'suggested' ? !!i.suggestion : i.cat === filter)).filter((i) => !query || `${i.url} ${i.text} ${i.reason} ${i.suggestion?.url || ''} ${i.suggestion?.title || ''}`.toLowerCase().includes(query));
-  $('list').innerHTML = shown
-    .slice(0, MAX_SHOWN)
-    .map((i) => {
-      const code = i.cat === 'busy' ? '…' : i.dead ? 'DNS' : i.code || '—';
-      const label = { broken: 'Broken', soft: 'Soft 404', redirect: 'Redirect', unverified: 'Unverified', ok: 'OK', busy: '' }[i.cat];
+  const scrollTop = $('list').scrollTop;
+  $('list').innerHTML =
+    shown
+      .slice(0, limit)
+      .map((i) => {
+      const code = i.cat === 'busy' ? '…' : i.cat === 'unchecked' ? '—' : i.dead ? 'DNS' : i.code || '—';
+      const label = { broken: 'Broken', soft: 'Soft 404', redirect: 'Redirect', unverified: 'Unverified', unchecked: 'Not checked', ok: 'OK', busy: '' }[i.cat];
       const where = i.page && job.kind !== 'page' ? ` · on ${short(i.page)}` : '';
       const more = i.refs > 1 ? ` · ${fmt(i.refs)} links` : '';
       return `<li class="${i.cat}"><span class="code"><b>${esc(code)}</b><small>${esc(label)}</small></span><a href="${esc(i.url)}" target="_blank" rel="noopener" title="${esc(i.url)}">${esc(short(i.url))}</a><span class="why" title="${esc(i.reason)}">${esc(i.cat === 'busy' ? 'Checking…' : i.reason)}${i.finalUrl ? ` → ${esc(short(i.finalUrl))}` : ''}${i.dead && i.available ? ' · domain may be for sale' : ''}</span>${i.text || where ? `<span class="txt" title="${esc(i.page)}">${i.text ? `"${esc(i.text)}"` : ''}${esc(where + more)}</span>` : ''}${suggestionHtml(i)}</li>`;
     })
-    .join('');
+      .join('') +
+    (shown.length > limit ? `<li class="more"><button type="button" class="ibtn" data-more>Show ${fmt(Math.min(MORE_STEP, shown.length - limit))} more (${fmt(shown.length - limit)} left)</button></li>` : '') +
+    (job.total > items.length && !filter && !query ? `<li class="more"><span>${fmt(job.total - items.length)} more rows are in the Full checker and the Excel file.</span></li>` : '');
+  $('list').scrollTop = scrollTop;
   $('empty').hidden = shown.length > 0;
   $('empty').textContent = running ? 'Results show up here as they come in…' : filter ? 'Nothing in this group.' : job.kind === 'crawl' ? 'No problems found.' : 'No links found.';
-  const total = job.kind === 'crawl' ? `${fmt(items.length)} with problems` : `${fmt(items.length)} URLs`;
-  $('shown').textContent = shown.length < items.length ? `${fmt(shown.length)} of ${total}` : total;
+  const all = job.total || items.length;
+  const totalText = job.kind === 'crawl' ? `${fmt(all)} with problems` : `${fmt(all)} URLs`;
+  const unchecked = c.unchecked ? ` · ${fmt(c.unchecked)} not checked` : '';
+  $('shown').textContent = (shown.length < all ? `${fmt(shown.length)} of ${totalText}` : totalText) + unchecked;
   $('copySug').disabled = !suggested;
   $('copySugText').textContent = `Copy suggested URLs${suggested ? ` (${fmt(new Set(items.filter((i) => i.suggestion).map((i) => i.suggestion.url)).size)})` : ''}`;
   $('xlsx').disabled = !items.length;
@@ -166,16 +185,11 @@ async function start() {
     } catch {
       return toast('This page cannot be read.');
     }
-    const byUrl = new Map();
-    for (const l of extractLinks(page.html, page.url).links) {
-      if (l.self || l.kind === 'anchor') continue;
-      const k = urlKey(l.url);
-      const cur = byUrl.get(k);
-      if (cur) cur.count += l.n || 1;
-      else byUrl.set(k, { url: l.url, kind: l.kind, text: l.text || '', count: l.n || 1 });
-    }
-    if (!byUrl.size) return toast('No links on this page.');
-    msg = { kind: 'page', label: tab.url, page: page.url, links: [...byUrl.values()] };
+    // Every link occurrence goes to the check (the full page lists each); same-page #links are not URLs to check.
+    const data = extractLinks(page.html, page.url);
+    const links = data.links.filter((l) => !l.self && l.kind !== 'anchor');
+    if (!links.length) return toast('No links on this page.');
+    msg = { kind: 'page', label: tab.url, page: page.url, title: data.title, links };
   } else if (prefs.kind === 'urls') {
     const inputs = parseUrls();
     if (!inputs.length) {
@@ -206,24 +220,36 @@ async function copy(text, done) {
   }
 }
 
-function copySuggestions() {
-  const urls = [...new Set((job?.items || []).filter((i) => i.suggestion).map((i) => i.suggestion.url))];
+/** Every row of the check: the popup list can be cut short, the saved full copy never is. */
+async function allRows(withOk = false) {
+  const cut = job && job.total > (job.items || []).length;
+  if (job && (cut || (withOk && job.kind === 'crawl'))) {
+    const full = (await chrome.storage.local.get(FULL_KEY).catch(() => ({})))[FULL_KEY];
+    if (full?.fromPopup === job.id) return rowsFromFull(full).filter((r) => withOk || job.kind !== 'crawl' || r.cat !== 'ok');
+  }
+  return job?.items || [];
+}
+
+const CAT_TEXT = { broken: 'Broken', soft: 'Soft 404', redirect: 'Redirect', unverified: 'Unverified', unchecked: 'Not checked', ok: 'OK', busy: 'Checking' };
+const CAT_STYLE = { broken: 'bad', soft: 'warn', redirect: 'warn', ok: 'good', unverified: 'muted', unchecked: 'muted' };
+
+async function copySuggestions() {
+  const urls = [...new Set((await allRows()).filter((i) => i.suggestion).map((i) => i.suggestion.url))];
   if (urls.length) copy(urls.join('\n'), `Copied ${urls.length} suggested URL${urls.length === 1 ? '' : 's'}.`);
 }
 
-function copyTable() {
+async function copyTable() {
   const head = ['Status', 'HTTP', 'Broken / checked URL', 'Problem', 'Anchor text', 'Found on', 'Suggested new post', 'Post title', 'Post date', 'Google index'];
-  const rows = (job?.items || [])
+  const rows = (await allRows())
     .filter((i) => !filter || (filter === 'suggested' ? !!i.suggestion : i.cat === filter))
-    .map((i) => [{ broken: 'Broken', soft: 'Soft 404', redirect: 'Redirect', unverified: 'Unverified', ok: 'OK' }[i.cat] || '', i.dead ? 'DNS' : i.code ?? '', i.url, i.reason, i.text, i.page, i.suggestion?.url || i.suggestNote || '', i.suggestion?.title || '', i.suggestion ? fmtDay(i.suggestion.date) : '', i.suggestion ? INDEX_TEXT[i.suggestion.index] : '']);
+    .map((i) => [CAT_TEXT[i.cat] || '', i.dead ? 'DNS' : i.code ?? '', i.url, i.reason, i.text, i.page, i.suggestion?.url || i.suggestNote || '', i.suggestion?.title || '', i.suggestion ? fmtDay(i.suggestion.date) : '', i.suggestion ? INDEX_TEXT[i.suggestion.index] : '']);
   copy([head, ...rows].map((r) => r.map((v) => String(v ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n'), `Copied ${rows.length} rows. Paste into Google Sheets or Excel.`);
 }
 
-const CAT_TEXT = { broken: 'Broken', soft: 'Soft 404', redirect: 'Redirect', unverified: 'Unverified', ok: 'OK', busy: 'Checking' };
-const CAT_STYLE = { broken: 'bad', soft: 'warn', redirect: 'warn', ok: 'good', unverified: 'muted' };
 
-function exportXlsx() {
-  const items = job?.items || [];
+async function exportXlsx() {
+  // Excel holds every URL, working ones of a crawl too.
+  const items = await allRows(true);
   if (!items.length) return;
   const link = (u) => (u ? { v: u, href: u } : '');
   const idx = (s) => ({ v: INDEX_TEXT[s.index] || 'Not checked', style: s.index === 'indexed' ? 'good' : s.index === 'none' ? 'bad' : 'muted' });
@@ -240,6 +266,7 @@ function exportXlsx() {
     [{ v: 'Suggested new posts', style: 'good' }, sugs.length],
     [{ v: 'Redirect', style: 'warn' }, c.redirect || 0],
     ['Unverified', c.unverified || 0],
+    ['Not checked (stopped)', c.unchecked || 0],
     [{ v: 'OK', style: 'good' }, c.ok || 0],
   ];
   const resultCols = [['Status', 12], ['HTTP', 7], ['URL', 55], ['Problem / result', 42], ['Final URL', 40], ['Anchor text', 28], ['Found on page', 46], ['Links to it', 10], ['Suggested new post', 50], ['Post title', 40], ['Post date', 13], ['Google index', 13], ['Why this post', 34]];
@@ -339,7 +366,12 @@ async function highlight() {
 // ---------- events ----------
 
 function bind() {
-  $('bulk').addEventListener('click', () => {
+  $('bulk').addEventListener('click', async () => {
+    // Results of the popup's check open as they are in the full page (no second check).
+    if (job?.items?.length || job?.running) {
+      await chrome.runtime.sendMessage({ type: 'bl-sync' }).catch(() => {});
+      return chrome.tabs.create({ url: `${APP}#from=popup` }).then(() => window.close());
+    }
     const hash = prefs.kind === 'crawl' && prefs.domain ? `#mode=crawl&input=${encodeURIComponent(prefs.domain)}` : prefs.kind === 'urls' && prefs.urls.trim() ? `#mode=urls&input=${encodeURIComponent(prefs.urls)}` : tab && /^https?:/.test(tab.url || '') ? `#mode=pages&input=${encodeURIComponent(tab.url)}` : '';
     chrome.tabs.create({ url: APP + hash }).then(() => window.close());
   });
@@ -348,6 +380,7 @@ function bind() {
     const b = e.target.closest('button[data-kind]');
     if (!b) return;
     prefs.kind = b.dataset.kind;
+    limit = MORE_STEP;
     filter = null;
     savePrefs();
     render();
@@ -394,13 +427,20 @@ function bind() {
     const b = e.target.closest('.stat');
     if (!b) return;
     filter = filter === b.dataset.f ? null : b.dataset.f;
+    limit = MORE_STEP;
     render();
   });
   $('search').addEventListener('input', () => {
     query = $('search').value.trim().toLowerCase();
+    limit = MORE_STEP;
     render();
   });
   $('list').addEventListener('click', (e) => {
+    if (e.target.closest('[data-more]')) {
+      limit += MORE_STEP;
+      render();
+      return;
+    }
     const b = e.target.closest('[data-copy]');
     if (b) copy(b.dataset.copy, 'Suggested URL copied.');
   });

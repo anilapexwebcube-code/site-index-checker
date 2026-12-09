@@ -2,6 +2,9 @@ import { CAT, KIND_LABEL, RUN_DEFAULTS, createChecker, createRun, isProblem, nor
 import { chainOf, startRedirectLog } from '../lib/redirect-log.js';
 import { bareHost } from '../lib/domain.js';
 import { buildXlsx, download, readSpreadsheet, stamp } from '../lib/xlsx.js';
+import { suggestReplacements } from '../lib/suggest.js';
+import { createGoogleTab } from '../lib/google-tab.js';
+import { FULL_KEY } from '../lib/bl-job.js';
 import '../lib/vefogix-usage.js'; // usage only (a check ran, how many) → Vefogix Studio
 
 const ext = typeof chrome !== 'undefined' && !!chrome.runtime?.id;
@@ -20,7 +23,7 @@ const fmt = (n) => Number(n || 0).toLocaleString();
 const plural = (n, w, many = `${w}s`) => `${fmt(n)} ${n === 1 ? w : many}`;
 const short = (u) => String(u || '').replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
 
-let opts = { ...RUN_DEFAULTS, mode: 'crawl' };
+let opts = { ...RUN_DEFAULTS, mode: 'crawl', suggest: true, indexCheck: true };
 let run = null; // the check in progress
 let busyNote = ''; // re-check / verify in progress
 let data = emptyData();
@@ -225,9 +228,10 @@ async function start(fromHandover = false) {
   saveTimer = setInterval(() => save(), 8000);
   const res = await run.start(list);
   clearInterval(saveTimer);
-  data.finishedAt = Date.now();
   data.stopped = res.stopped;
   run = null;
+  if (!res.stopped && opts.suggest) await findSuggestions();
+  data.finishedAt = Date.now();
   setRunning(false);
   if (!view.userPicked) {
     const c = counts();
@@ -238,6 +242,34 @@ async function start(fromHandover = false) {
   const c = counts();
   toast(res.stopped ? 'Stopped. The results so far are kept.' : `Done in ${secs(Date.now() - t0)}: ${plural(c.broken, 'broken URL')}, ${fmt(c.soft)} soft 404, ${fmt(c.redirect)} redirects.`, 6000);
   if (ext && document.hidden) notifyTitle();
+}
+
+let suggestCtl = null;
+/** New posts for broken blog links (lib/suggest.js: every suggestion is opened and verified first). */
+async function findSuggestions() {
+  suggestCtl = new AbortController();
+  busyNote = 'Finding new posts for broken blog links';
+  setRunning(false);
+  $('stop').hidden = false;
+  try {
+    await suggestReplacements([...data.targets.values()], {
+      signal: suggestCtl.signal,
+      indexCheck: ext && opts.indexCheck,
+      createGoogleTab: ext ? createGoogleTab : null,
+      checkerOptions: { chainOf: ext ? chainOf : null },
+      onProgress: (done, total, log) => {
+        busyNote = `Finding new posts · site ${fmt(Math.min(done + 1, total))} / ${fmt(total)}`;
+        data.log = log || '';
+        changed();
+      },
+    });
+  } catch (e) {
+    toast(`New post lookup stopped: ${e?.message || e}`);
+  }
+  suggestCtl = null;
+  busyNote = '';
+  data.log = '';
+  version++;
 }
 
 let saveTimer = 0;
@@ -278,7 +310,7 @@ async function save() {
 function restore(saved) {
   if (!saved?.v) return;
   data = emptyData();
-  Object.assign(data, { mode: saved.mode, inputs: saved.inputs || [], startedAt: saved.startedAt, finishedAt: saved.finishedAt, stopped: saved.stopped });
+  Object.assign(data, { mode: saved.mode, inputs: saved.inputs || [], startedAt: saved.startedAt, finishedAt: saved.finishedAt, stopped: saved.stopped, fromPopup: saved.fromPopup || null, popupRunning: !!saved.running });
   for (const p of saved.pages || []) data.pages.set(p.key, { ...p, state: p.result ? 'done' : 'queued' });
   for (const t of saved.targets || []) data.targets.set(t.key, t);
   data.links = saved.links || [];
@@ -405,6 +437,7 @@ const FILTERS = [
   { key: 'soft', label: 'Soft 404', tip: 'Answers 200 but the page is gone: "page not found", redirected to the homepage, or a parked domain' },
   { key: 'dead', label: 'Expired domains', tip: 'The domain no longer resolves. Shown with whether it can be registered' },
   { key: 'anchor', label: 'Broken #anchors', tip: 'Links to a #section that is not on the page' },
+  { key: 'suggested', label: 'New post suggested', tip: 'Broken blog links with a working, newer post of the same site to link instead' },
   { key: 'redirect', label: 'Redirects', tip: 'Work, but go through one or more redirects' },
   { key: 'unverified', label: 'Unverified', tip: 'Bot protection, rate limits or timeouts: the checker could not see the page. Use "Open in browser"' },
   { key: 'ok', label: 'OK', tip: 'Working links' },
@@ -418,6 +451,7 @@ function inFilter(f, t, l) {
   if (l?.badFragment) return false;
   const c = catOf(t);
   if (f === 'dead') return !!t?.result?.dead;
+  if (f === 'suggested') return !!t?.suggestion;
   if (f === 'unverified') return c === 'blocked' || c === 'error';
   return c === f;
 }
@@ -425,7 +459,7 @@ function inFilter(f, t, l) {
 let countCache = { v: -1 };
 function counts() {
   if (countCache.v === version) return countCache;
-  const c = { v: version, all: 0, broken: 0, soft: 0, dead: 0, anchor: 0, redirect: 0, unverified: 0, ok: 0, busy: 0, skipped: 0, occ: {} };
+  const c = { v: version, all: 0, broken: 0, soft: 0, dead: 0, anchor: 0, suggested: 0, redirect: 0, unverified: 0, ok: 0, busy: 0, skipped: 0, occ: {} };
   for (const t of data.targets.values()) {
     c.all++;
     const cat = catOf(t);
@@ -433,6 +467,7 @@ function counts() {
     else if (cat === 'blocked' || cat === 'error') c.unverified++;
     else c[cat] = (c[cat] || 0) + 1;
     if (t.result?.dead) c.dead++;
+    if (t.suggestion) c.suggested++;
   }
   for (const l of data.links) {
     if (l.badFragment) {
@@ -440,7 +475,7 @@ function counts() {
       continue;
     }
     const t = data.targets.get(urlKey(l.url));
-    for (const f of ['broken', 'soft', 'dead', 'redirect', 'unverified', 'ok']) if (inFilter(f, t, l)) c.occ[f] = (c.occ[f] || 0) + 1;
+    for (const f of ['broken', 'soft', 'dead', 'suggested', 'redirect', 'unverified', 'ok']) if (inFilter(f, t, l)) c.occ[f] = (c.occ[f] || 0) + 1;
   }
   c.occ.anchor = c.anchor;
   countCache = c;
@@ -496,7 +531,7 @@ const COLUMNS = {
   links: [
     { key: 'status', label: 'Status', w: '96px', html: (r) => badge(r.t, r.l), sort: (r) => (r.l.badFragment ? 1.5 : CAT[catOf(r.t)]?.order ?? 9) },
     { key: 'url', label: 'Link URL', w: '27%', html: (r) => (r.l.kind === 'anchor' ? `<span>#${esc(r.l.fragment)}</span>` : link(r.l.url)) + (r.l.fragment && r.l.kind !== 'anchor' ? `<span class="sub">#${esc(r.l.fragment)}</span>` : ''), sort: (r) => r.l.url },
-    { key: 'reason', label: 'Problem / result', w: '22%', html: (r) => esc(r.l.badFragment ? `#${r.l.fragment} not found on the page` : r.t?.result?.reason || ''), sort: (r) => r.t?.result?.reason || '' },
+    { key: 'reason', label: 'Problem / result', w: '22%', html: (r) => esc(r.l.badFragment ? `#${r.l.fragment} not found on the page` : r.t?.result?.reason || '') + sugSub(r.t), sort: (r) => r.t?.result?.reason || '' },
     { key: 'anchor', label: 'Anchor text', w: '15%', html: (r) => (r.l.text ? esc(r.l.text) : '<span class="muted">(none)</span>'), sort: (r) => r.l.text || '' },
     { key: 'page', label: 'Found on', w: '20%', html: (r) => link(pageUrlOf(r.l.page)), sort: (r) => pageUrlOf(r.l.page) },
     { key: 'kind', label: 'Type', w: '78px', html: (r) => kindTag(r.l.kind), sort: (r) => r.l.kind },
@@ -507,7 +542,7 @@ const COLUMNS = {
   urls: [
     { key: 'status', label: 'Status', w: '96px', html: (r) => badge(r.t), sort: (r) => CAT[catOf(r.t)]?.order ?? 9 },
     { key: 'url', label: 'URL', w: '32%', html: (r) => link(r.t.url) + (r.t.result?.finalUrl && urlKey(r.t.result.finalUrl) !== r.t.key ? `<span class="sub">→ ${esc(short(r.t.result.finalUrl))}</span>` : ''), sort: (r) => r.t.url },
-    { key: 'reason', label: 'Problem / result', w: '28%', html: (r) => esc(r.t.result?.reason || ''), sort: (r) => r.t.result?.reason || '' },
+    { key: 'reason', label: 'Problem / result', w: '28%', html: (r) => esc(r.t.result?.reason || '') + sugSub(r.t), sort: (r) => r.t.result?.reason || '' },
     { key: 'refs', label: 'Found on', w: '110px', html: (r) => (r.t.input ? '<span class="muted">your list</span>' : esc(plural(r.occ.length || r.t.refs, 'link'))), sort: (r) => r.occ.length || r.t.refs },
     { key: 'kind', label: 'Type', w: '90px', html: (r) => (r.t.kinds || []).map(kindTag).join(' '), sort: (r) => r.t.kinds?.[0] || '' },
     { key: 'side', label: 'Link', w: '92px', html: (r) => (r.t.input ? '' : sideTag(r.t.internal)), sort: (r) => (r.t.internal ? 0 : 1) },
@@ -525,6 +560,9 @@ const COLUMNS = {
 };
 
 let rowsCache = { v: -1, key: '', rows: [] };
+const INDEX_TEXT = { indexed: 'Indexed in Google', none: 'Not indexed', unknown: 'Index unknown', blocked: 'Index unknown', unchecked: 'Index not checked' };
+const sugSub = (t) => (t?.suggestion ? `<span class="sub sug">New post: ${link(t.suggestion.url, short(t.suggestion.url))}</span>` : t?.suggestNote ? `<span class="sub muted">No new post: ${esc(t.suggestNote)}</span>` : '');
+
 function viewRows() {
   const key = JSON.stringify([view.name, view.filter, view.query, view.kind, view.side, view.sort]);
   if (rowsCache.v === version && rowsCache.key === key) return rowsCache.rows;
@@ -545,7 +583,7 @@ function viewRows() {
       if (view.kind && !(t.kinds || []).includes(view.kind)) continue;
       if (!t.input && !SIDE_OK(t.internal)) continue;
       const occ = data.occ.get(t.key) || [];
-      if (!matchesQuery([t.url, t.result?.reason || '', t.result?.finalUrl || '', ...occ.slice(0, 20).map((l) => l.text)])) continue;
+      if (!matchesQuery([t.url, t.result?.reason || '', t.result?.finalUrl || '', t.suggestion?.url || '', ...occ.slice(0, 20).map((l) => l.text)])) continue;
       rows.push({ id: `u:${t.key}`, t, occ });
     }
   } else {
@@ -751,13 +789,19 @@ function detail(r) {
     ['Content type', res.type],
     ['Response time', res.ms ? `${(res.ms / 1000).toFixed(2)}s` : ''],
     ['Checked', res.at ? `${new Date(res.at).toLocaleString()}${res.browser ? ' (in a browser tab)' : ''}` : ''],
-  ])}</dl>${avail}${chainHtml(t)}<div class="d-actions">
+  ])}</dl>${avail}${sugHtml(t)}${chainHtml(t)}<div class="d-actions">
     <a class="btn sm" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer"><svg><use href="#i-open"/></svg>Open</a>
     <a class="btn sm" href="${esc(wayback)}" target="_blank" rel="noopener noreferrer" title="Old copies of this page: rebuild the content and ask for the link">Wayback Machine</a>
     <button type="button" class="btn sm" data-act="copy-url" data-url="${esc(t.url)}">Copy URL</button>
     <button type="button" class="btn sm" data-act="recheck-one" data-key="${esc(t.key)}">Re-check</button>
     ${ext ? `<button type="button" class="btn sm" data-act="verify-one" data-key="${esc(t.key)}">Open in browser</button>` : ''}
   </div></div><div>${sourcesHtml(occ)}</div></div>`;
+}
+
+function sugHtml(t) {
+  const s = t.suggestion;
+  if (!s) return t.suggestNote ? `<h4>Suggested new post</h4><p class="muted">${esc(t.suggestNote)}</p>` : '';
+  return `<h4>Suggested new post</h4><div class="sug-box">${link(s.url, s.url)}${s.title ? `<span class="sub">${esc(s.title)}</span>` : ''}<span class="sub">${esc([s.date ? new Date(s.date).toLocaleDateString() : '', s.why].filter(Boolean).join(' · '))}</span><button type="button" class="btn sm" data-act="copy-url" data-url="${esc(s.url)}">Copy new post URL</button></div>`;
 }
 
 const facts = (pairs) =>
@@ -792,9 +836,10 @@ function linkRow(l) {
     l.nofollow ? l.rel || 'nofollow' : 'follow',
     res?.finalUrl && urlKey(res.finalUrl) !== urlKey(l.url) ? res.finalUrl : '',
     res?.dead ? (res.available ? 'Yes' : res.available === false ? 'No (registered)' : 'Unknown') : '',
+    t?.suggestion ? { v: t.suggestion.url, href: t.suggestion.url } : t?.suggestNote || '',
   ];
 }
-const LINK_COLS = [['Status', 16], ['HTTP', 7], ['Link URL', 50], ['Problem / result', 44], ['Anchor text', 30], ['Found on page', 50], ['Type', 9], ['Where', 10], ['Internal / external', 12], ['rel', 14], ['Final URL', 40], ['Domain available', 14]];
+const LINK_COLS = [['Status', 16], ['HTTP', 7], ['Link URL', 50], ['Problem / result', 44], ['Anchor text', 30], ['Found on page', 50], ['Type', 9], ['Where', 10], ['Internal / external', 12], ['rel', 14], ['Final URL', 40], ['Domain available', 14], ['Suggested new post', 50]];
 
 function urlRow(t) {
   const res = t.result || {};
@@ -813,9 +858,12 @@ function urlRow(t) {
     chainText(res),
     res.ms ? +(res.ms / 1000).toFixed(2) : '',
     res.dead ? (res.available ? 'Yes' : res.available === false ? 'No (registered)' : 'Unknown') : '',
+    t.suggestion ? { v: t.suggestion.url, href: t.suggestion.url } : t.suggestNote || '',
+    t.suggestion?.title || '',
+    t.suggestion ? INDEX_TEXT[t.suggestion.index] || '' : '',
   ];
 }
-const URL_COLS = [['Status', 16], ['HTTP', 7], ['URL', 54], ['Problem / result', 44], ['Found on (links)', 12], ['First found on', 46], ['Anchor text', 28], ['Type', 12], ['Internal / external', 12], ['Final URL', 40], ['Redirect chain', 60], ['Seconds', 9], ['Domain available', 14]];
+const URL_COLS = [['Status', 16], ['HTTP', 7], ['URL', 54], ['Problem / result', 44], ['Found on (links)', 12], ['First found on', 46], ['Anchor text', 28], ['Type', 12], ['Internal / external', 12], ['Final URL', 40], ['Redirect chain', 60], ['Seconds', 9], ['Domain available', 14], ['Suggested new post', 50], ['Post title', 36], ['Google index', 16]];
 
 function pageRow(p) {
   const s = pageStats().get(p.key) || { links: 0, problems: 0, redirect: 0 };
@@ -874,6 +922,7 @@ function exportXlsx() {
     [{ v: 'Soft 404 URLs', style: 'warn' }, c.soft],
     [{ v: 'Expired / dead domains', style: 'bad' }, domains.size],
     [{ v: 'Broken #anchor links', style: 'warn' }, c.anchor],
+    [{ v: 'New posts suggested', style: 'good' }, c.suggested],
     [{ v: 'Redirects', style: 'warn' }, c.redirect],
     ['Unverified (bot protection, timeouts)', c.unverified],
     [{ v: 'OK', style: 'good' }, c.ok],
@@ -883,6 +932,8 @@ function exportXlsx() {
   if (data.links.length) sheets.push(sheet('Broken links', LINK_COLS, problemLinks.map(linkRow)));
   sheets.push(sheet('Unique URLs', URL_COLS, targets.map(urlRow)));
   if (domains.size) sheets.push(sheet('Expired domains', [['Domain', 32], ['Can be registered', 16], ['Details', 50], ['URLs', 8], ['Links pointing to it', 14], ['Example page', 50]], [...domains.values()].sort((a, b) => b.links - a.links).map((e) => [e.d, e.available ? { v: 'Yes', style: 'good' } : e.available === false ? 'No' : 'Unknown', e.reason, e.urls, e.links, e.example ? { v: e.example, href: e.example } : ''])));
+  const sugs = targets.filter((t) => t.suggestion);
+  if (sugs.length) sheets.push(sheet('Suggested posts', [['Broken URL', 50], ['Status', 12], ['Suggested new post', 54], ['Post title', 40], ['Post date', 14], ['Google index', 16], ['Why this post', 44]], sugs.map((t) => [{ v: t.url, href: t.url }, { v: catText(t), style: catStyle(t) }, { v: t.suggestion.url, href: t.suggestion.url }, t.suggestion.title || '', t.suggestion.date ? new Date(t.suggestion.date).toLocaleDateString() : '', { v: INDEX_TEXT[t.suggestion.index] || '', style: t.suggestion.index === 'indexed' ? 'good' : 'muted' }, t.suggestion.why || ''])));
   const redirects = targets.filter((t) => t.result?.cat === 'redirect');
   if (redirects.length) sheets.push(sheet('Redirects', URL_COLS, redirects.map(urlRow)));
   if (data.pages.size) sheets.push(sheet('Pages', PAGE_COLS, [...data.pages.values()].map(pageRow)));
@@ -945,6 +996,7 @@ function bind() {
   $('run').addEventListener('click', () => start());
   $('stop').addEventListener('click', () => {
     run?.stop();
+    suggestCtl?.abort();
     $('pTitle').textContent = 'Stopping…';
   });
   $('file').addEventListener('change', () => {
@@ -1099,7 +1151,25 @@ function bind() {
     autoRun = hash.get('run') === '1';
     history.replaceState(null, '', location.pathname);
   }
-  restore(await storage.get(DATA_KEY));
+  // "Full checker" in the popup: open the popup's own results, exactly as it found them.
+  const fromPopup = hash.get('from') === 'popup';
+  if (fromPopup) history.replaceState(null, '', location.pathname);
+  const popupData = fromPopup && ext ? await storage.get(FULL_KEY) : null;
+  if (popupData?.v) {
+    restore(popupData);
+    $('input').value = (popupData.inputs || []).join('\n');
+    if (popupData.mode) opts.mode = popupData.mode;
+    if (!popupData.running) await save();
+    // A check still running in the popup: follow it until it ends.
+    chrome.storage.onChanged.addListener((ch, area) => {
+      const next = area === 'local' && ch[FULL_KEY]?.newValue;
+      if (!next?.v || next.fromPopup !== data.fromPopup || run) return;
+      restore(next);
+      version++;
+      render();
+      if (!next.running) save().then(() => toast('The popup check finished. Results are complete.'));
+    });
+  } else restore(await storage.get(DATA_KEY));
   bind();
   renderOptions();
   render();

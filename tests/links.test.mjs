@@ -209,3 +209,38 @@ test('popup job: blog links and the suggested post', async () => {
   const unchecked = posts.map(({ index, ...p }) => p);
   assert.equal(pickPost('https://site.test/old-thing-xyz/', unchecked).url, 'https://site.test/news-roundup');
 });
+
+test('URL identity: nothing is merged that could be a different page', async () => {
+  const { urlKey } = await import('../lib/links.js');
+  assert.notEqual(urlKey('https://www.site.test/a'), urlKey('https://site.test/a'));
+  assert.notEqual(urlKey('https://site.test/a/'), urlKey('https://site.test/a'));
+  assert.notEqual(urlKey('https://site.test/About'), urlKey('https://site.test/about'));
+  assert.notEqual(urlKey('http://site.test/a'), urlKey('https://site.test/a'));
+  assert.equal(urlKey('https://site.test/a#top'), urlKey('https://site.test/a'));
+  assert.equal(urlKey('https://SITE.test/a'), urlKey('https://site.test/a'));
+});
+
+test('suggestions: only working posts of the same site', async () => {
+  const { verifyPosts, pickPost, sameHost } = await import('../lib/suggest.js');
+  assert.ok(sameHost('https://www.site.test/x', 'https://site.test/y'));
+  assert.ok(!sameHost('https://blog.site.test/x', 'https://site.test/y'));
+  assert.ok(!sameHost('https://other.test/x', 'https://site.test/y'));
+  const answers = {
+    'https://site.test/good-post': { cat: 'ok', code: 200 },
+    'https://site.test/gone-post': { cat: 'broken', code: 404 },
+    'https://site.test/soft-post': { cat: 'soft', code: 200 },
+    'https://site.test/moved-post': { cat: 'redirect', code: 200, finalUrl: 'https://site.test/moved-post-2026' },
+    'https://site.test/to-home': { cat: 'redirect', code: 200, finalUrl: 'https://site.test/' },
+    'https://site.test/to-other': { cat: 'redirect', code: 200, finalUrl: 'https://other.test/post' },
+    'https://other.test/foreign-post': { cat: 'ok', code: 200 },
+    'https://site.test/timeout': { cat: 'error', code: null },
+    'https://site.test/noindex-post': { cat: 'ok', code: 200 },
+    'https://site.test/broken-in-check': { cat: 'ok', code: 200 },
+  };
+  const checker = { check: async (url) => ({ url, finalUrl: url, ...answers[url] }) };
+  const posts = Object.keys(answers).map((url) => ({ url, title: url.split('/').pop(), noindex: url.includes('noindex') }));
+  const ok = await verifyPosts(posts, 'https://site.test/old-post', { checker, bad: new Set(['https://site.test/broken-in-check']) });
+  assert.deepEqual(ok.map((p) => p.url), ['https://site.test/good-post', 'https://site.test/moved-post-2026']);
+  // Even if a wrong post got in, pickPost never returns another site.
+  assert.equal(pickPost('https://site.test/old-post-here', [{ url: 'https://other.test/a-post' }]), null);
+});

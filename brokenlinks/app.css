@@ -234,3 +234,15 @@ body[data-mode="urls"] #kinds, body[data-mode="urls"] [data-opt="scope"] { opaci
   .top { padding: 12px; }
   .brand p, .drop-hint, .saved { display: none; }
 }
+
+/* Suggested new post for a broken blog link */
+.sub.sug { color: #15803d; font-weight: 600; }
+.sub.sug a { color: inherit; }
+.sug-box { display: grid; gap: 4px; padding: 10px 12px; margin: 4px 0 10px; border: 1px solid #bbf7d0; border-left: 4px solid #16a34a; border-radius: 10px; background: #f0fdf4; }
+.sug-box a { font-weight: 600; color: #15803d; word-break: break-all; }
+.sug-box .btn { justify-self: start; margin-top: 4px; }
+@media (prefers-color-scheme: dark) {
+  .sub.sug { color: #4ade80; }
+  .sug-box { background: rgba(22, 163, 74, .12); border-color: rgba(74, 222, 128, .35); }
+  .sug-box a { color: #4ade80; }
+}

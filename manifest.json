@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Vefogix Studio",
   "short_name": "Vefogix Studio",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "SEO tools: Index Checker, Blog Checker, site audit, Dofollow Nofollow Checker and Broken Link Checker with whole-site crawl.",
   "minimum_chrome_version": "116",
   "permissions": [
