@@ -7,20 +7,37 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-page" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="m20 20-4.5-4.5M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h10v11H9zM5 15V4h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-xls" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9.5 12l5 5M14.5 12l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7Zm0 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z" fill="currentColor"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-g" viewBox="0 0 24 24"><path d="M20 12.2c0-.6-.1-1.2-.2-1.7H12v3.3h4.5a4 4 0 0 1-1.7 2.6v2.1h2.8c1.6-1.5 2.4-3.7 2.4-6.3ZM12 20c2.3 0 4.2-.8 5.6-2l-2.8-2.2c-.7.5-1.7.8-2.8.8-2.2 0-4-1.5-4.7-3.4H4.5v2.2A8 8 0 0 0 12 20Z" fill="currentColor"/></symbol>
+  </svg>
+
   <header>
-    <img src="../icons/icon48.png" alt="" width="24" height="24">
+    <img src="../icons/icon48.png" alt="" width="26" height="26">
     <div class="title">
       <b>Broken Link Checker</b>
       <span id="host">This page</span>
     </div>
     <a class="switch-tool" href="../popup/home.html#choose" title="Switch tool (Vefogix Studio)" aria-label="Switch tool"><svg viewBox="0 0 24 24"><path d="M7 4 3.5 7.5 7 11M3.5 7.5h13M17 13l3.5 3.5L17 20M20.5 16.5h-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-    <button id="bulk" class="btn primary" title="Full page: more options, views and Excel export">Full checker</button>
+    <button id="bulk" class="hbtn" title="Full page: more options, views and every export">Full checker</button>
   </header>
 
   <nav class="tabs" id="tabs" role="tablist">
-    <button type="button" role="tab" data-kind="page">This page</button>
-    <button type="button" role="tab" data-kind="urls">Check URLs</button>
-    <button type="button" role="tab" data-kind="crawl">Crawl domain</button>
+    <button type="button" role="tab" data-kind="page"><svg><use href="#i-page"/></svg>This page</button>
+    <button type="button" role="tab" data-kind="urls"><svg><use href="#i-list"/></svg>Check URLs</button>
+    <button type="button" role="tab" data-kind="crawl"><svg><use href="#i-globe"/></svg>Crawl domain</button>
+    <i class="ink" id="ink"></i>
   </nav>
 
   <section class="panel" id="panel">
@@ -28,11 +45,14 @@
       <p class="hint" id="pageHint">Every link, image and file on the open tab.</p>
     </div>
     <div class="pane" data-pane="urls">
-      <textarea id="urls" rows="3" spellcheck="false" placeholder="Paste URLs, one per line (backlinks, old blog posts…)"></textarea>
+      <div class="field">
+        <textarea id="urls" rows="3" spellcheck="false" placeholder="Paste URLs, one per line (backlinks, old blog posts…)"></textarea>
+        <span class="field-count" id="urlCount"></span>
+      </div>
     </div>
     <div class="pane" data-pane="crawl">
       <div class="crawl-row">
-        <input id="domain" type="text" spellcheck="false" autocomplete="off" placeholder="example.com">
+        <div class="field grow"><svg class="field-ico"><use href="#i-globe"/></svg><input id="domain" type="text" spellcheck="false" autocomplete="off" placeholder="example.com"></div>
         <div class="seg" id="pages" title="Pages to crawl; every link on them is checked">
           <button type="button" data-v="100">100</button>
           <button type="button" data-v="500">500</button>
@@ -41,18 +61,18 @@
       </div>
     </div>
     <div class="opts">
-      <label class="check"><input type="checkbox" id="optSuggest"><span title="For broken blog links: a newer post of the same site to link instead">Suggest new posts</span></label>
-      <label class="check"><input type="checkbox" id="optIndex"><span title="Looks up the newest posts in Google (a background tab) and suggests indexed ones first">Indexed posts first</span></label>
+      <label class="pill" title="For broken blog links: a newer post of the same site to link instead"><input type="checkbox" id="optSuggest"><i></i><svg><use href="#i-spark"/></svg>Suggest new posts</label>
+      <label class="pill" title="Looks up the newest posts in Google (a background tab) and suggests indexed ones first"><input type="checkbox" id="optIndex"><i></i><svg><use href="#i-g"/></svg>Indexed posts first</label>
     </div>
     <div class="go-row">
-      <button id="start" class="btn go">Check</button>
-      <button id="stop" class="btn stop" hidden>Stop</button>
+      <button id="start" class="btn go"><svg><use href="#i-play"/></svg><span id="startText">Check</span></button>
+      <button id="stop" class="btn stop" hidden><svg><use href="#i-stop"/></svg>Stop</button>
     </div>
   </section>
 
   <div id="message" class="message" hidden></div>
 
-  <section id="access" class="card access" hidden>
+  <section id="access" class="access" hidden>
     <b>Allow website access</b>
     <p>To check where links go, the extension opens each one from your browser. Nothing is sent anywhere else.</p>
     <button id="allow" class="btn go">Allow website access</button>
@@ -60,23 +80,28 @@
 
   <div id="results" hidden>
     <div class="progress" id="progress" hidden>
-      <div class="p-top"><b id="pTitle">Checking…</b><span id="pText"></span></div>
+      <div class="p-top"><span class="spin"></span><b id="pTitle">Checking…</b><span id="pText"></span></div>
       <div class="bar"><i id="bar"></i></div>
       <div class="p-log" id="pLog"></div>
     </div>
     <div class="banner" id="captcha" hidden>Google is asking for a captcha. <button id="solve" class="link">Open the Google tab</button> and solve it; the check then goes on.</div>
 
     <div class="stats" id="stats"></div>
-    <input id="search" type="search" placeholder="Search URL, anchor text or suggestion…" autocomplete="off">
-    <ul id="list"></ul>
+    <div class="search">
+      <svg><use href="#i-search"/></svg>
+      <input id="search" type="text" placeholder="Search URL, anchor text or suggestion…" autocomplete="off" spellcheck="false">
+      <span id="shown"></span>
+    </div>
+    <ul id="list" class="scroll"></ul>
     <div id="empty" class="empty" hidden></div>
 
     <footer>
-      <button id="copySug" class="btn primary-soft" title="Copy every suggested new post URL, one per line">Copy suggested URLs</button>
-      <button id="copy" class="btn" title="Status, broken URL, suggested URL… as a table for Google Sheets or Excel">Copy table</button>
-      <button id="highlight" class="btn icon" title="Highlight the links on the page" aria-label="Highlight on page"><svg viewBox="0 0 24 24"><path d="M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7Zm0 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button id="copySug" class="btn sug-btn" title="Copy every suggested new post URL, one per line"><svg><use href="#i-copy"/></svg><span id="copySugText">Copy suggested</span></button>
       <span class="spacer"></span>
-      <span id="shown"></span>
+      <button id="copy" class="ibtn" title="Copy table (paste into Google Sheets or Excel)" aria-label="Copy table"><svg><use href="#i-table"/></svg></button>
+      <button id="xlsx" class="ibtn xls" title="Download Excel" aria-label="Download Excel"><svg><use href="#i-xls"/></svg><span>Excel</span></button>
+      <button id="highlight" class="ibtn" title="Highlight the links on the page" aria-label="Highlight on page"><svg><use href="#i-eye"/></svg></button>
+      <button id="clear" class="ibtn danger" title="Clear the results" aria-label="Clear"><svg><use href="#i-trash"/></svg></button>
     </footer>
   </div>
   <div class="toast" id="toast" hidden></div>

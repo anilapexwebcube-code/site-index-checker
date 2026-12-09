@@ -4,7 +4,7 @@
 import { MAX_ITEMS, parseList, searchUrl, siteQuery, tabTarget, toTarget, withDefaults } from './lib/parse.js';
 import { buildCustomUrls, customDataProvider, customTabLimit, parseCustomUrlTemplates, storedCustomUrls } from './lib/custom-urls.js';
 import { mergeCustomMetrics } from './lib/custom-metrics.js';
-import { focusGoogle, startJob, stopJob } from './lib/bl-job.js';
+import { clearJob, focusGoogle, startJob, stopJob } from './lib/bl-job.js';
 import { chainOf, startRedirectLog } from './lib/redirect-log.js';
 import { createGoogleTab } from './lib/google-tab.js';
 import './lib/vefogix-usage.js';   // usage only (a check ran, how many - never the sites) → Vefogix Studio
@@ -903,6 +903,7 @@ const handlers = {
     return true;
   },
   'bl-stop': () => stopJob(),
+  'bl-clear': () => clearJob(),
   'bl-google': () => focusGoogle(),
   sleep: (msg) => new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(Number(msg.ms) || 0, 0), 15000))),
 };

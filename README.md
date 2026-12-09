@@ -50,6 +50,8 @@ Settings are stored under `bl:opts`, the last results under `bl:last`.
     posts are looked up with `site:` in a background Google tab), then the same topic as the
     broken URL, then the newest. *Copy suggested URLs* copies them all, one per line; *Copy table*
     copies status, broken URL, anchor, page, suggested URL, title, date and index state.
+  - *Excel* downloads Summary, Suggested posts and Results sheets; *Clear* stops the check and
+    removes its results.
 - **Full page (Bulk checker)**, three modes:
   - *Crawl websites:* follows internal links from the homepage (plus the sitemap, respecting
     robots.txt) up to 100 – 5,000 pages per site and a chosen depth, and checks every link on
