@@ -188,3 +188,24 @@ test('pages and URL modes', async () => {
   assert.equal(urls.targets.get(urlKey('https://p.test/self')).result.cat, 'ok');
   assert.equal(urls.targets.get(urlKey('https://p.test/none')).result.cat, 'broken');
 });
+
+test('popup job: blog links and the suggested post', async () => {
+  globalThis.chrome ??= {};
+  const { isBlogLink, pickPost } = await import('../lib/bl-job.js');
+  assert.ok(isBlogLink('https://site.test/2021/05/seo-tips-for-blogs/'));
+  assert.ok(!isBlogLink('https://apps.apple.com/in/app/x/id6775951752'));
+  assert.ok(!isBlogLink('https://site.test/?p=123'));
+  assert.ok(!isBlogLink('https://site.test/about-us/'));
+  assert.ok(!isBlogLink('https://site.test/a-b.png'));
+  const posts = [
+    { url: 'https://site.test/news-roundup', title: 'News roundup', date: 3, index: 'none' },
+    { url: 'https://site.test/grid-layout', title: 'Grid layout in 2026', date: 2, index: 'indexed' },
+    { url: 'https://site.test/another', title: 'Another post', date: 1, index: 'indexed' },
+  ];
+  // Indexed first, then the same topic, then the newest.
+  assert.equal(pickPost('https://site.test/old-css-grid-tutorial/', posts).url, 'https://site.test/grid-layout');
+  assert.equal(pickPost('https://site.test/old-thing-xyz/', posts).url, 'https://site.test/grid-layout');
+  assert.equal(pickPost('https://site.test/other-another-text/', posts).url, 'https://site.test/another');
+  const unchecked = posts.map(({ index, ...p }) => p);
+  assert.equal(pickPost('https://site.test/old-thing-xyz/', unchecked).url, 'https://site.test/news-roundup');
+});

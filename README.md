@@ -38,9 +38,18 @@ Tests: `npm i --no-save jsdom && node tests/dofollow/core.test.mjs`
 Files live in `brokenlinks/` (pages) and `lib/links.js` (the checker, also runs in Node).
 Settings are stored under `bl:opts`, the last results under `bl:last`.
 
-- **Popup (this page):** checks every link, image, script and stylesheet on the open tab, as the
-  page is shown (links added by scripts count). *Highlight on page* outlines them on the page:
-  red broken, orange soft 404 / redirect, green OK. *Crawl this site* opens the full checker.
+- **Popup**, three tabs. The check runs in the service worker, so closing the popup does not
+  stop it; reopen the popup to see it (`lib/bl-job.js`, state in `chrome.storage.session` `bl:job`).
+  - *This page:* every link, image, script and stylesheet on the open tab, as the page is shown
+    (links added by scripts count). *Highlight* outlines them on the page.
+  - *Check URLs:* paste a list (backlinks, old posts) and get each one's status.
+  - *Crawl domain:* 100, 500 or 1,000 pages of a site; lists the links with problems.
+  - **New post suggestions:** for every broken blog link (a post-like URL, not an image, app
+    store or social link), the newest posts of that same site are read (WordPress API, feed or
+    sitemap) and one is suggested to link instead. Priority: indexed in Google first (the newest
+    posts are looked up with `site:` in a background Google tab), then the same topic as the
+    broken URL, then the newest. *Copy suggested URLs* copies them all, one per line; *Copy table*
+    copies status, broken URL, anchor, page, suggested URL, title, date and index state.
 - **Full page (Bulk checker)**, three modes:
   - *Crawl websites:* follows internal links from the homepage (plus the sitemap, respecting
     robots.txt) up to 100 – 5,000 pages per site and a chosen depth, and checks every link on

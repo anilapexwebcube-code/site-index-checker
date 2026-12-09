@@ -4,6 +4,9 @@
 import { MAX_ITEMS, parseList, searchUrl, siteQuery, tabTarget, toTarget, withDefaults } from './lib/parse.js';
 import { buildCustomUrls, customDataProvider, customTabLimit, parseCustomUrlTemplates, storedCustomUrls } from './lib/custom-urls.js';
 import { mergeCustomMetrics } from './lib/custom-metrics.js';
+import { focusGoogle, startJob, stopJob } from './lib/bl-job.js';
+import { chainOf, startRedirectLog } from './lib/redirect-log.js';
+import { createGoogleTab } from './lib/google-tab.js';
 import './lib/vefogix-usage.js';   // usage only (a check ran, how many - never the sites) → Vefogix Studio
 
 globalThis.VefogixUsage.init('index-checker');
@@ -892,6 +895,15 @@ const handlers = {
   'open-dashboard': (msg) => openDashboard(msg.hosts || [], !!msg.run),
   'open-blog': (msg) => openBlog(msg.hosts || [], !!msg.run, !!msg.background, !!msg.fresh),
   // A wait for extension pages working in a background tab, where Chrome slows their own timers.
+  // Broken Link Checker popup: the check runs here so it survives the popup closing.
+  'bl-start': (msg) => {
+    startRedirectLog();
+    globalThis.VefogixUsage.track(`broken-popup-${msg.kind}`, (msg.inputs || msg.links || []).length);
+    startJob(msg, { chainOf, createGoogleTab });
+    return true;
+  },
+  'bl-stop': () => stopJob(),
+  'bl-google': () => focusGoogle(),
   sleep: (msg) => new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(Number(msg.ms) || 0, 0), 15000))),
 };
 
