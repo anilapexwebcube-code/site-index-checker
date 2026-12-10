@@ -11,19 +11,42 @@ const INDEX_MODES = ['index', 'blog', 'custom'];
 const OWN_PAGES = { dofollow: '../dofollow/popup.html', broken: '../brokenlinks/popup.html' };
 const pageFor = (tool) => OWN_PAGES[tool] || (INDEX_MODES.includes(tool) ? 'popup.html' : null);
 
+const USAGE_KEY = 'vefogixUsage'; // lib/vefogix-usage.js: { install, queue, consent }
 const choosing = location.hash === '#choose';
 let current = null;
+let consent = null;
 try {
-  const s = await chrome.storage.local.get([KEY, MODE_KEY]);
+  const s = await chrome.storage.local.get([KEY, MODE_KEY, USAGE_KEY]);
   current = s[KEY] || null;
+  consent = s[USAGE_KEY]?.consent || null;
   // Inside the shared popup the mode can also change by itself (a "Blog check" from the
   // right-click menu, for example), so the stored mode is the truth for those three.
   if (current && !OWN_PAGES[current]) current = INDEX_MODES.includes(s[MODE_KEY]) ? s[MODE_KEY] : 'index';
 } catch { /* storage unavailable: just show the chooser */ }
 
-if (!choosing && pageFor(current)) {
+async function answer(value) {
+  try {
+    const s = (await chrome.storage.local.get(USAGE_KEY))[USAGE_KEY] || {};
+    await chrome.storage.local.set({ [USAGE_KEY]: { ...s, consent: value, consentAt: new Date().toISOString() } });
+  } catch { /* asked again next time */ }
+  const back = location.hash === '#privacy' ? '#choose' : '';
+  history.replaceState(null, '', location.pathname + back);
+  location.reload();
+}
+
+if (!consent || location.hash === '#privacy') {
+  document.getElementById('consentYes').addEventListener('click', () => answer('yes'));
+  document.getElementById('consentNo').addEventListener('click', () => answer('no'));
+  if (consent) document.getElementById(consent === 'yes' ? 'consentYes' : 'consentNo').classList.add('chosen');
+  document.getElementById('consent').hidden = false;
+} else if (!choosing && pageFor(current)) {
   location.replace(pageFor(current));
 } else {
+  document.getElementById('privacyLink').addEventListener('click', (e) => {
+    e.preventDefault();
+    history.replaceState(null, '', location.pathname + '#privacy');
+    location.reload();
+  });
   if (choosing) document.getElementById('sub').textContent = 'Switch to another tool';
   for (const btn of document.querySelectorAll('.tool')) {
     const tool = btn.dataset.tool;

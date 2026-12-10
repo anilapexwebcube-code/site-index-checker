@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Store image</title>
+  <!--
+    Chrome Web Store images, made from the real extension pages with demo data (harness.html).
+    shot.html?n=1..4 (1280×800), shot.html?n=small (440×280), shot.html?n=marquee (1400×560).
+    Rendered to PNG by store/assets-src/render.mjs.
+  -->
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    html, body { overflow: hidden; }
+    body {
+      width: var(--w); height: var(--h); position: relative;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: #fff;
+      background:
+        radial-gradient(900px 500px at 85% 110%, rgba(124, 58, 237, .55), transparent 60%),
+        radial-gradient(700px 420px at 0% -10%, rgba(56, 189, 248, .35), transparent 60%),
+        linear-gradient(135deg, #1e3a8a 0%, #2563eb 45%, #4f46e5 75%, #6d28d9 100%);
+    }
+    .brand { position: absolute; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
+    .brand img { width: 34px; height: 34px; border-radius: 9px; box-shadow: 0 0 0 2px rgba(255,255,255,.5); }
+    h1 { font-size: 44px; line-height: 1.12; letter-spacing: -0.025em; font-weight: 800; }
+    h1 em { font-style: normal; background: linear-gradient(90deg, #fde68a, #fca5a5); -webkit-background-clip: text; color: transparent; }
+    .lead { font-size: 19px; line-height: 1.5; color: rgba(255,255,255,.88); margin-top: 14px; }
+    ul.points { list-style: none; padding: 0; margin-top: 26px; display: grid; gap: 14px; }
+    ul.points li { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; line-height: 1.45; color: rgba(255,255,255,.95); }
+    ul.points li::before { content: ""; flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: #22c55e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 12.5 4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat; box-shadow: 0 4px 10px -4px rgba(0,0,0,.4); }
+    ul.points b { color: #fff; }
+    .frame { position: absolute; overflow: hidden; background: #fff; border-radius: 14px; box-shadow: 0 40px 80px -30px rgba(2, 6, 23, .7), 0 0 0 1px rgba(255,255,255,.25); }
+    .frame iframe { border: 0; transform-origin: 0 0; display: block; }
+    .bar { height: 34px; background: #f1f5f9; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid #e2e8f0; }
+    .bar i { width: 11px; height: 11px; border-radius: 50%; background: #e2e8f0; }
+    .bar i:nth-child(1) { background: #f87171; } .bar i:nth-child(2) { background: #fbbf24; } .bar i:nth-child(3) { background: #34d399; }
+    .bar span { margin-left: 14px; flex: 1; max-width: 520px; height: 22px; border-radius: 7px; background: #fff; border: 1px solid #e2e8f0; color: #64748b; font-size: 12px; display: flex; align-items: center; padding: 0 10px; }
+    .tag { display: inline-block; padding: 5px 12px; border-radius: 99px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3); font-size: 13px; font-weight: 600; letter-spacing: .02em; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+<script>
+  const n = new URLSearchParams(location.search).get('n') || '1';
+  const H = (p, fx) => `harness.html?page=${encodeURIComponent(p)}&fx=${fx}`;
+  const brand = (x, y, size = 18) => `<div class="brand" style="left:${x}px;top:${y}px;font-size:${size}px"><img src="../../icons/icon128.png" alt="" style="width:${size * 1.9}px;height:${size * 1.9}px">Vefogix Studio</div>`;
+  // A page in a frame: real size w×h, shown at `scale`.
+  const frame = ({ x, y, w, h, scale, src, bar = '' }) => {
+    const barH = bar ? 34 : 0;
+    return `<div class="frame" style="left:${x}px;top:${y}px;width:${Math.round(w * scale)}px;height:${Math.round(h * scale) + barH}px">${bar ? `<div class="bar"><i></i><i></i><i></i><span>${bar}</span></div>` : ''}<iframe src="${src}" style="width:${w}px;height:${h}px;transform:scale(${scale})"></iframe></div>`;
+  };
+  const S = {
+    1: { w: 1280, h: 800, html: `
+      ${brand(56, 40)}
+      <div style="position:absolute;left:56px;top:96px;width:1170px">
+        <h1>Find every <em>broken link</em> on a whole website</h1>
+        <p class="lead">Crawl up to 5,000 pages: broken links, soft 404s, redirect chains and expired domains, with export to Excel.</p>
+      </div>
+      ${frame({ x: 56, y: 262, w: 1440, h: 640, scale: 0.8125, src: H('brokenlinks/app.html', 'crawl'), bar: 'Broken Link Checker · Vefogix Studio' })}` },
+    2: { w: 1280, h: 800, html: `
+      ${brand(64, 48)}
+      <div style="position:absolute;left:64px;top:190px;width:560px">
+        <span class="tag">BROKEN LINK CHECKER</span>
+        <h1>Broken blog link? <em>Get a working post</em> to link instead</h1>
+        <ul class="points">
+          <li><span>A newer post of <b>the same site</b>, never another domain</span></li>
+          <li><span>Every suggestion is opened first: <b>200 OK</b>, not a soft 404</span></li>
+          <li><span><b>Indexed in Google</b> first, then the same topic, then the newest</span></li>
+          <li><span>Copy all suggested URLs or export to <b>Excel</b> in one click</span></li>
+        </ul>
+      </div>
+      ${frame({ x: 700, y: 64, w: 470, h: 600, scale: 1.12, src: H('brokenlinks/popup.html', 'popup') })}` },
+    3: { w: 1280, h: 800, html: `
+      ${brand(64, 48)}
+      <div style="position:absolute;left:64px;top:150px;width:600px">
+        <span class="tag">ALL IN ONE EXTENSION</span>
+        <h1>Five <em>SEO tools</em> for link builders and agencies</h1>
+        <ul class="points">
+          <li><span><b>Indexing Checker</b>: bulk Google site: checks and a publisher site audit</span></li>
+          <li><span><b>Blog Checker</b>: latest post, author and index status of many blogs</span></li>
+          <li><span><b>Dofollow Nofollow Checker</b>: DO / NO badges and a bulk backlink check</span></li>
+          <li><span><b>Broken Link Checker</b>: one page, a URL list or a whole website</span></li>
+          <li><span><b>Custom URLs</b>: your own tool links for every domain in a list</span></li>
+        </ul>
+      </div>
+      ${frame({ x: 760, y: 140, w: 392, h: 438, scale: 1.18, src: H('popup/home.html', 'chooser') })}` },
+    4: { w: 1280, h: 800, html: `
+      ${brand(64, 48)}
+      <div style="position:absolute;left:64px;top:160px;width:600px">
+        <span class="tag">PRIVATE BY DESIGN</span>
+        <h1>Your sites and results <em>stay in your browser</em></h1>
+        <ul class="points">
+          <li><span>The URLs and keywords you check are <b>never sent</b> to Vefogix</span></li>
+          <li><span>Website access is asked for <b>only when you start a check</b></span></li>
+          <li><span>Only usage counts are shared, and your email <b>only if you allow it</b></span></li>
+          <li><span>Change your choice any time under <b>Privacy &amp; data</b></span></li>
+        </ul>
+      </div>
+      ${frame({ x: 760, y: 205, w: 392, h: 330, scale: 1.18, src: H('popup/home.html', 'consent') })}` },
+    small: { w: 440, h: 280, html: `
+      <div style="position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px">
+        <div>
+          <img src="../../icons/icon128.png" alt="" style="width:74px;height:74px;border-radius:18px;box-shadow:0 0 0 3px rgba(255,255,255,.55),0 16px 30px -12px rgba(0,0,0,.5)">
+          <div style="font-size:31px;font-weight:800;letter-spacing:-0.02em;margin-top:14px">Vefogix Studio</div>
+          <div style="font-size:15.5px;color:rgba(255,255,255,.9);margin-top:6px;line-height:1.4">Index, blog, dofollow and<br>broken link checker in one</div>
+        </div>
+      </div>` },
+    marquee: { w: 1400, h: 560, html: `
+      <div style="position:absolute;left:80px;top:0;bottom:0;width:620px;display:flex;flex-direction:column;justify-content:center">
+        <div style="display:flex;align-items:center;gap:16px">
+          <img src="../../icons/icon128.png" alt="" style="width:64px;height:64px;border-radius:16px;box-shadow:0 0 0 3px rgba(255,255,255,.5)">
+          <span style="font-size:34px;font-weight:800;letter-spacing:-0.02em">Vefogix Studio</span>
+        </div>
+        <h1 style="font-size:46px;margin-top:26px">Five <em>SEO tools</em> in one Chrome extension</h1>
+        <p class="lead" style="font-size:20px">Indexing checks, blog activity, dofollow links and broken links, with working new-post suggestions.</p>
+      </div>
+      ${frame({ x: 790, y: 40, w: 470, h: 600, scale: 0.98, src: H('brokenlinks/popup.html', 'popup') })}
+      ` },
+  }[n];
+  document.body.style.setProperty('--w', `${S.w}px`);
+  document.body.style.setProperty('--h', `${S.h}px`);
+  document.body.innerHTML = S.html;
+</script>
+</body>
+</html>

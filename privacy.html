@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy · Vefogix Studio</title>
+  <style>
+    :root { color-scheme: light dark; --fg: #0f172a; --muted: #475569; --line: #e2e8f0; --bg: #f8fafc; --card: #fff; --accent: #2563eb; }
+    @media (prefers-color-scheme: dark) { :root { --fg: #e2e8f0; --muted: #94a3b8; --line: #1e293b; --bg: #0b1120; --card: #111827; --accent: #60a5fa; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 40px 22px 64px; }
+    header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+    header img { width: 44px; height: 44px; border-radius: 11px; }
+    h1 { font-size: 26px; margin: 0; letter-spacing: -0.02em; }
+    .meta { color: var(--muted); font-size: 13.5px; margin: 0 0 28px; }
+    h2 { font-size: 18px; margin: 34px 0 8px; }
+    p, li { color: var(--fg); }
+    ul { padding-left: 20px; }
+    li { margin: 5px 0; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; margin: 18px 0; }
+    .card b { display: block; margin-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; }
+    th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+    th { font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    a { color: var(--accent); }
+    code { font-size: 13px; background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icons/icon128.png" alt="" onerror="this.remove()" />
+    <h1>Vefogix Studio: Privacy Policy</h1>
+  </header>
+  <p class="meta">Effective date: 11 December 2026 · Publisher: Vefogix Studio · Contact: [CONTACT EMAIL]</p>
+
+  <p>Vefogix Studio is a Chrome extension with SEO tools: Indexing Checker, Blog Checker, Custom URLs, Dofollow Nofollow Checker and Broken Link Checker. This policy explains what data the extension handles, where it goes, and the choices you have.</p>
+
+  <div class="card">
+    <b>In short</b>
+    The websites, URLs and keywords you check, and everything the tools find, stay in your browser. The only data sent to Vefogix is usage counts (which tool, when, how many items) with a random install ID, and your Google account email only if you allow it.
+  </div>
+
+  <h2>1. Data that stays on your device</h2>
+  <p>These are stored only in your browser's extension storage (<code>chrome.storage</code>) and are never sent to Vefogix:</p>
+  <ul>
+    <li>The domains, URLs, page lists and keywords you enter or import.</li>
+    <li>Results: index status, blog posts, link status, redirect chains, suggested posts, metrics read from pages.</li>
+    <li>Your settings and the tool you used last.</li>
+    <li>Files you import (CSV, Excel, text) are read in your browser. Exports (Excel, CSV, copied tables) are created in your browser and saved where you choose.</li>
+  </ul>
+  <p>You can delete this data at any time with each tool's <b>Clear</b> button, or by removing the extension.</p>
+
+  <h2>2. Data sent to Vefogix (usage counts)</h2>
+  <p>To understand which tools are used and to improve them, the extension sends small usage events to the Vefogix Studio website (<code>vefogixstudio.vercel.app</code>):</p>
+  <table>
+    <thead><tr><th>Sent</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td>Which tool or action was used, and when</td><td>"Broken Link Checker check", "Excel export", "installed", "updated"</td></tr>
+      <tr><td>How many items it was used on</td><td>25 (URLs)</td></tr>
+      <tr><td>A random ID created for this install, the extension version</td><td>a random code, 3.5.0</td></tr>
+      <tr><td><b>Only if you allow it:</b> the email of the Google account Chrome is signed in with</td><td>so your team can see your usage in the Vefogix Studio dashboard</td></tr>
+    </tbody>
+  </table>
+  <p><b>Never sent:</b> the websites, URLs or keywords you check, page content, results, exports, your browsing history, passwords or any form data.</p>
+  <p>The first time you open the extension it asks whether the email may be added. If you choose <b>No, keep it anonymous</b>, only the random install ID is used. You can change your choice any time: open the extension, press <b>Switch tool</b>, then <b>Privacy &amp; data</b>.</p>
+
+  <h2>3. Requests the tools make for you</h2>
+  <p>To do what you ask, the extension connects directly from your browser to these services. Vefogix does not receive this traffic.</p>
+  <ul>
+    <li><b>The websites you check</b>: to read pages, links, sitemaps, feeds and status codes (Broken Link Checker, Blog Checker, Dofollow Checker, site audit).</li>
+    <li><b>Google Search and Bing</b>: <code>site:</code> searches in browser tabs to show whether pages are indexed. These are normal searches in your browser, so the search engine's own privacy policy applies.</li>
+    <li><b>Pages you set up in Custom URLs</b> (for example Ahrefs, Moz, Semrush or Similarweb): opened in tabs with your own URL templates; the extension reads the numbers shown on the page for your results table.</li>
+    <li><b>DNS and domain registration lookups</b> (Google Public DNS, Cloudflare DNS, rdap.org, IANA): only for the Expired domain finder, to check whether a linked domain still exists.</li>
+  </ul>
+
+  <h2>4. Permissions and why they are needed</h2>
+  <ul>
+    <li><b>Website access</b> (asked for when you start a check, can be removed in Chrome): to read the pages and links you ask to check.</li>
+    <li><b>tabs, tab groups, scripting, active tab</b>: to open search and tool pages in tabs, group them, and read the links of the page you are on.</li>
+    <li><b>webRequest</b>: to record redirect chains of the extension's own link checks.</li>
+    <li><b>context menus</b>: the right-click "Check indexing", "Site audit" and "Blog check" items.</li>
+    <li><b>storage, unlimited storage</b>: to keep your lists, results and settings in your browser.</li>
+    <li><b>identity, identity.email</b>: to read the signed-in Google account email, used only if you allow it (section 2).</li>
+  </ul>
+
+  <h2>5. Sharing and selling</h2>
+  <p>Vefogix does not sell your data, does not use it for advertising or credit decisions, and does not share it with third parties. Usage counts are used only to run and improve Vefogix Studio. Members of your Vefogix Studio team may see your usage in the team dashboard if you allowed the email.</p>
+
+  <h2>6. Retention and deletion</h2>
+  <p>Data in your browser stays until you clear it or remove the extension. Usage counts are kept by Vefogix while your account or team uses Vefogix Studio. To have your usage data deleted, write to [CONTACT EMAIL] with your install's email (or say you chose anonymous).</p>
+
+  <h2>7. Security</h2>
+  <p>Usage events are sent over HTTPS. The extension has no remote code: everything it runs is in the package reviewed by the Chrome Web Store.</p>
+
+  <h2>8. Children</h2>
+  <p>Vefogix Studio is a tool for SEO professionals and is not directed to children under 13.</p>
+
+  <h2>9. Changes</h2>
+  <p>If this policy changes, the new version is published at this address with a new effective date. If the change adds new data that is sent, the extension asks you again.</p>
+
+  <h2>10. Contact</h2>
+  <p>Questions or requests: [CONTACT EMAIL].</p>
+
+  <p class="meta" style="margin-top:36px">The use of information received from Google APIs follows the Chrome Web Store User Data Policy, including the Limited Use requirements.</p>
+</main>
+</body>
+</html>

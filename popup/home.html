@@ -7,6 +7,27 @@
   <link rel="stylesheet" href="home.css" />
 </head>
 <body>
+  <!-- Asked once (and from "Privacy & data"): may usage counts carry the Google account email? -->
+  <div id="consent" hidden>
+    <header>
+      <img src="../icons/icon48.png" alt="" width="30" height="30" />
+      <div>
+        <b>Vefogix Studio</b>
+        <span>Before you start: your privacy</span>
+      </div>
+    </header>
+    <main class="consent">
+      <p>To improve the tools, Vefogix Studio sends <b>usage counts</b> to the Vefogix Studio website: which tool was used, when, and how many items (for example "Broken Link Checker, 25 URLs").</p>
+      <p><b>Never sent:</b> the websites, URLs or keywords you check, page content, results or exports.</p>
+      <p>May we add the <b>email of the Google account</b> Chrome is signed in with, so your team can see your usage in the Vefogix Studio dashboard? If you say no, only a random ID for this install is used.</p>
+      <div class="consent-btns">
+        <button type="button" id="consentNo" class="cbtn">No, keep it anonymous</button>
+        <button type="button" id="consentYes" class="cbtn primary">Allow email</button>
+      </div>
+      <a class="policy" href="../privacy.html" target="_blank" rel="noopener">Privacy policy</a>
+    </main>
+  </div>
+
   <!-- Opens the tool used last time. The chooser below shows on first use, or from "Switch tool". -->
   <div id="chooser" hidden>
     <header>
@@ -58,6 +79,7 @@
       <svg viewBox="0 0 24 24"><path d="M7 4 3.5 7.5 7 11M3.5 7.5h13M17 13l3.500 3.500L17 20M20.500 16.500h-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Switch any time with this button at the top of each tool.
     </footer>
+    <a class="privacy-link" href="#privacy" id="privacyLink">Privacy &amp; data</a>
   </div>
 
   <script type="module" src="home.js"></script>

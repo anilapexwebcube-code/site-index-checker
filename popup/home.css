@@ -46,3 +46,16 @@ footer svg { width: 20px; height: 20px; padding: 3px; border-radius: 6px; backgr
   .tool.red { --c: #f87171; --s: rgba(248, 113, 113, .14); }
   .current { color: #0b1020; }
 }
+
+/* first-run privacy choice */
+.consent { gap: 9px; font-size: 12.5px; line-height: 1.5; color: var(--fg-muted); }
+.consent p { margin: 0; }
+.consent b { color: var(--fg); }
+.consent-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.cbtn { padding: 9px 10px; border-radius: 10px; border: 1.5px solid var(--border-strong, #cbd5e1); background: var(--surface); font-weight: 650; font-size: 12.5px; color: var(--fg); cursor: pointer; }
+.cbtn:hover { border-color: var(--fg-muted); }
+.cbtn.primary { background: var(--grad); color: #fff; border-color: transparent; }
+.cbtn.chosen { outline: 2px solid var(--fg); outline-offset: 2px; }
+.policy { justify-self: center; font-size: 11.5px; color: var(--fg-faint); }
+.privacy-link { display: block; padding: 0 14px 12px; font-size: 11.5px; color: var(--fg-faint); }
+.privacy-link:hover { color: var(--fg); }

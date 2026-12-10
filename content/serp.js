@@ -15,10 +15,13 @@
 
   if (google && location.pathname.startsWith('/sorry')) {
     send({ state: 'blocked' });
+    // @store-cut: not in the Chrome Web Store build (store/build.mjs)
     solveCaptcha();
+    // @store-end
     return;
   }
 
+  // @store-cut: not in the Chrome Web Store build (store/build.mjs)
   // Google's captcha: the free Buster extension solves it - two tries in all (the worker counts them,
   // also across reloads of this page), then it's left to the user. The worker says whether to try
   // (on, a tab this extension opened, tries left) and makes each click a real one (Buster and
@@ -104,6 +107,7 @@
       if (outcome !== 'failed') return; // solved: Google moves on to the results by itself
     }
   }
+  // @store-end
 
   const params = new URLSearchParams(location.search);
   const q = (params.get('q') || '').trim();

@@ -39,7 +39,7 @@ let customTemplates = DEFAULT_CUSTOM_URLS;
 let customUrlError = '';
 let openingCustomTabs = false;
 let results = { items: [], running: false, notice: null, progress: null };
-const BUSTER_URL = 'https://chromewebstore.google.com/detail/buster-captcha-solver-for/mpbjkejclgfgadiemmefgebjfooflfhl';
+const BUSTER_URL = 'https://chromewebstore.google.com/detail/buster-captcha-solver-for/mpbjkejclgfgadiemmefgebjfooflfhl'; // @store-line
 let parsed = { items: [], invalid: [], dupes: 0 };
 let windowId;
 let tabs = [];
@@ -160,13 +160,13 @@ function renderSettings() {
     parts.push(settings.delay ? `${settings.delay / 1000}s delay` : 'no delay');
     if (settings.newWindow) parts.push('new window');
     else if (settings.group) parts.push('grouped');
-    if (settings.buster && settings.engine === 'google') parts.push('Buster');
+    if (settings.buster && settings.engine === 'google') parts.push('Buster'); // @store-line
   } else {
     if (settings.group) parts.push('grouped');
     if (settings.newWindow) parts.push('new window');
     if (settings.delay) parts.push(`${settings.delay / 1000}s delay`);
     parts.push(`${customTemplates.length} URL templates`);
-    if (settings.buster) parts.push('Buster');
+    if (settings.buster) parts.push('Buster'); // @store-line
   }
   $('optSummary').textContent = toolMode === 'blog' ? blogSummary() : parts.join(' · ');
   $('indexOptions').hidden = toolMode !== 'index';
@@ -188,7 +188,7 @@ function blogSummary() {
   const parts = [blog.summary()];
   if (settings.newWindow) parts.push('new window');
   else if (settings.group) parts.push('grouped');
-  if (settings.buster) parts.push('Buster');
+  if (settings.buster) parts.push('Buster'); // @store-line
   return parts.join(' · ');
 }
 
@@ -813,6 +813,7 @@ function renderBanner(counts) {
   if (results.notice === 'blocked') {
     const blocked = results.items.find((i) => i.state === 'blocked');
     const c = blocked?.captcha || {};
+    // @store-cut: not in the Chrome Web Store build (store/build.mjs)
     // what Buster is doing about it (Options → Auto-solve Google's captcha)
     const text =
       c.state === 'solving' ? `Buster is solving it (try ${c.tries} of 2) - the queue goes on by itself.`
@@ -820,12 +821,14 @@ function renderBanner(counts) {
       : c.state === 'manual' ? 'Buster couldn’t solve it in 2 tries. Solve it in the tab, then resume.'
       : c.state === 'nobuster' ? 'Queue paused. Solve it in the tab, then resume - or add Buster to solve captchas by itself.'
       : 'Queue paused. Solve it in the tab, then resume.';
+    // @store-end
+    // @store-only const text = 'Queue paused. Solve it in the tab, then resume.';
     banner.classList.add('warn');
     banner.append(
       icon('warn'),
       h('div', { class: 'b-text' }, h('b', { text: 'Google is asking for a captcha' }), h('span', { text }))
     );
-    if (c.state === 'nobuster') banner.append(h('button', { type: 'button', class: 'btn-sm', 'data-act': 'get-buster', text: 'Get Buster' }));
+    if (c.state === 'nobuster') banner.append(h('button', { type: 'button', class: 'btn-sm', 'data-act': 'get-buster', text: 'Get Buster' })); // @store-line
     if (blocked) banner.append(h('button', { type: 'button', class: 'btn-sm', 'data-act': 'focus', 'data-id': blocked.id, text: 'Open' }));
     if (counts.idle) banner.append(h('button', { type: 'button', class: 'btn-sm accent', 'data-act': 'resume', text: 'Resume' }));
     banner.hidden = false;
@@ -1052,7 +1055,7 @@ function bind() {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     if (b.dataset.act === 'focus') send({ type: 'focus', id: b.dataset.id });
-    else if (b.dataset.act === 'get-buster') chrome.tabs.create({ url: BUSTER_URL });
+    else if (b.dataset.act === 'get-buster') chrome.tabs.create({ url: BUSTER_URL }); // @store-line
     else send({ type: b.dataset.act });
   });
 

@@ -738,7 +738,8 @@ async function onSerpResult(msg, tab) {
     const it = s.items.find((i) => i.tabId === tab.id);
     if (!it || it.state === 'queued' || it.state === 'opening') return false;
     if (!blocked && normQuery(msg.q) !== normQuery(siteQuery(it.target))) return false; // user searched something else
-    const byBuster = !blocked && (it.captcha?.state === 'solving' || it.captcha?.state === 'solved');
+    const autoSolved = !blocked && (it.captcha?.state === 'solving' || it.captcha?.state === 'solved'); // @store-line
+    // @store-only const autoSolved = false; // the user solves captchas: the queue waits for Resume
     if (!blocked) delete it.captcha;
     Object.assign(it, { ...fresh, state: msg.state, count: msg.count ?? null, total: msg.total ?? null, more: !!msg.more, at: Date.now() });
 
@@ -751,8 +752,8 @@ async function onSerpResult(msg, tab) {
     }
     if (!s.items.some((x) => x.state === 'blocked')) {
       s.notice = null;
-      // Buster solved the captcha that paused the queue: it goes on (one the user solved waits for Resume)
-      goOn = byBuster && !!s.captchaPause;
+      // solved automatically, the paused queue goes on (one the user solved waits for Resume) // @store-line
+      goOn = autoSolved && !!s.captchaPause;
     }
     return undefined;
   });
@@ -761,6 +762,7 @@ async function onSerpResult(msg, tab) {
   if (goOn) await resume();
 }
 
+// @store-cut: not in the Chrome Web Store build (store/build.mjs)
 // ---------- captcha: the free Buster extension solves it ----------
 // Two tries per captcha in all; then Buster leaves it to the user (it never fights them for it).
 // Buster (and reCAPTCHA) only answer a real click, so the click goes through the debugger: a short
@@ -768,6 +770,8 @@ async function onSerpResult(msg, tab) {
 // a tab this extension opened (the queue's tabs, the site audit's Google tab).
 const BUSTER_TRIES = 2;
 const BUSTER_CLICKS = 6; // per try: the checkbox, audio, reload, Buster's button - with room to spare
+// @store-end
+// @store-only // ---------- captcha: the user solves it in the tab, then resumes ----------
 const WATCH = 'captchaTabs'; // other pages' search tabs (the site audit): tabId -> { tries, state, clicks }
 const SORRY = /^https:\/\/www\.google\.[a-z.]+\/sorry\//i;
 
@@ -805,6 +809,7 @@ async function withCaptcha(tabId, fn) {
   return r;
 }
 
+// @store-cut: not in the Chrome Web Store build (store/build.mjs)
 async function onCaptcha(msg, sender) {
   const tabId = sender.tab?.id;
   if (tabId == null || sender.frameId !== 0 || !SORRY.test(sender.url || '')) return null;
@@ -867,6 +872,10 @@ async function trustedClick(tabId, x, y) {
     await chrome.debugger.detach(target).catch(() => {});
   }
 }
+// @store-end
+// @store-only async function onCaptcha() {
+// @store-only   return { go: false };
+// @store-only }
 
 // ---------- wiring ----------
 
@@ -877,7 +886,7 @@ const handlers = {
   'custom-traffic-ready': (msg, sender) => customTrafficReady(msg, sender),
   'custom-authority-ready': (msg, sender) => customAuthorityReady(msg, sender),
   captcha: (msg, sender) => onCaptcha(msg, sender),
-  // the site audit's own Google tab: Buster may solve its captcha too
+  // the site audit's own Google tab: its captcha is watched too
   'captcha-watch': async (msg, sender) => {
     if (!sender.url?.startsWith(chrome.runtime.getURL('')) || !Number.isInteger(msg.tabId)) return false;
     await watchCaptchaTab(msg.tabId);

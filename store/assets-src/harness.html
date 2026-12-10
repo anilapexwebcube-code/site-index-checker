@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Harness</title>
+  <style>html { scrollbar-width: none; } ::-webkit-scrollbar { display: none; }</style>
+  <!--
+    Loads a real extension page with a fake `chrome` API and demo data, for store screenshots.
+    harness.html?page=brokenlinks/app.html&fx=crawl  (fixtures in fixtures.js)
+  -->
+</head>
+<body>
+<script type="module">
+  // Demo only: nothing leaves this machine (no usage events, no site checks).
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (url, o) => (new URL(String(url?.url || url), location.href).origin === location.origin ? realFetch(url, o) : Promise.reject(new TypeError('offline demo')));
+  const P = new URLSearchParams(location.search);
+  const page = P.get('page');
+  const fx = (await import('./fixtures.js'))[P.get('fx')];
+  globalThis.chrome = fx.chrome();
+  if (fx.hash) history.replaceState(null, '', location.pathname + location.search + fx.hash);
+
+  const html = await (await fetch(`/${page}`)).text();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const base = new URL(`/${page}`, location.origin);
+  for (const l of doc.querySelectorAll('link[rel="stylesheet"]')) {
+    const n = document.createElement('link');
+    n.rel = 'stylesheet';
+    n.href = new URL(l.getAttribute('href'), base).href;
+    document.head.append(n);
+  }
+  for (const s of doc.querySelectorAll('style')) document.head.append(s.cloneNode(true));
+  document.documentElement.className = doc.documentElement.className;
+  for (const a of doc.body.attributes) document.body.setAttribute(a.name, a.value);
+  // Images and links inside the page are relative to the page itself.
+  document.body.innerHTML = doc.body.innerHTML.replace(/(src|href)="(?!https?:|#|data:|\/)([^"]+)"/g, (m, a, v) => `${a}="${new URL(v, base).href}"`);
+  for (const s of doc.querySelectorAll('script[type="module"][src]')) await import(new URL(s.getAttribute('src'), base).href);
+  await new Promise((r) => setTimeout(r, 600));
+  await fx.after?.();
+  document.documentElement.dataset.ready = '1';
+</script>
+</body>
+</html>

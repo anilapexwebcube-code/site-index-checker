@@ -320,7 +320,7 @@ async function googleTab() {
   const me = await chrome.tabs.getCurrent();
   const tab = await chrome.tabs.create({ url: 'about:blank', active: false, ...(me ? { windowId: me.windowId, index: me.index + 1 } : {}) });
   G.tabId = tab.id;
-  chrome.runtime.sendMessage({ type: 'captcha-watch', tabId: tab.id }).catch(() => {}); // Buster may solve its captcha
+  chrome.runtime.sendMessage({ type: 'captcha-watch', tabId: tab.id }).catch(() => {}); // the worker watches its captcha
   return tab.id;
 }
 

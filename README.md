@@ -104,6 +104,19 @@ Two tools in one extension:
 
 After changing any file, click the reload icon on the extension's card.
 
+## Chrome Web Store
+
+`node store/build.mjs` makes `store/vefogix-studio-<version>.zip` (and an unpacked copy in
+`store/dist/` to test). The store build leaves out Google captcha auto-solve and the `debugger`
+permission: code between `@store-cut` / `@store-end` lines and lines marked `// @store-line` are
+removed, `// @store-only` lines are switched on. Listing text, permission reasons and the data form
+answers are in [store/LISTING.md](store/LISTING.md); images in `store/assets/` (re-made with
+`node store/assets-src/render.mjs` while the folder is served on port 4189). The privacy policy is
+`privacy.html`.
+
+On first open the popup asks whether usage counts may include the Google account email
+(`vefogixUsage.consent`); without a yes only the random install id is sent.
+
 ## Publisher Site Audit (dashboard)
 
 Open it from the popup (grid icon in the header, or **Audit** next to *Open tabs*), or right-click
