@@ -102,6 +102,13 @@ Two tools in one extension:
 3. Click **Load unpacked** and select this `site-index-checker` folder.
 4. Pin the extension from the puzzle-piece menu.
 
+**Turn on "Allow in Incognito"** (extension card → Details). Searches open in a private window by
+default (popup → Options → *Open in a private window*), because Google can answer a `site:` search
+with 0 results in one Chrome profile while a private window shows the site's pages. Without that
+permission, or with the option off, searches open in the profile and a 0 is shown as *Not
+confirmed*, never as *Not indexed*. A captcha in the private window is left for you to solve.
+Custom URLs always open in the profile.
+
 After changing any file, click the reload icon on the extension's card.
 
 ## Chrome Web Store

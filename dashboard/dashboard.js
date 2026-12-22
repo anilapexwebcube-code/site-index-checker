@@ -1,6 +1,7 @@
 import { parseList, toTarget } from '../lib/parse.js';
 import { bareHost, registrableDomain } from '../lib/domain.js';
 import { AUDIT_DEFAULTS, assess, auditSite, daysSince, daysUntil, fmtAge, fmtDate, indexedPages } from '../lib/audit.js';
+import { createGoogleTab } from '../lib/google-tab.js';
 import { buildXlsx, download, readSpreadsheet, stamp } from '../lib/xlsx.js';
 import '../lib/vefogix-usage.js';   // usage only → Vefogix Studio
 
@@ -296,90 +297,13 @@ async function consumeInbox() {
 
 // ---------- Google index (one background tab) ----------
 
-const G = { tabId: null, waiter: null };
-
-const normQuery = (q) => {
-  let s = String(q || '');
-  try {
-    s = decodeURIComponent(s);
-  } catch {
-    // keep
-  }
-  return s.replace(/^site:\s*/i, '').replace(/\/+$/, '').trim().toLowerCase();
-};
-
-async function googleTab() {
-  if (G.tabId != null) {
-    try {
-      await chrome.tabs.get(G.tabId);
-      return G.tabId;
-    } catch {
-      G.tabId = null;
-    }
-  }
-  const me = await chrome.tabs.getCurrent();
-  const tab = await chrome.tabs.create({ url: 'about:blank', active: false, ...(me ? { windowId: me.windowId, index: me.index + 1 } : {}) });
-  G.tabId = tab.id;
-  chrome.runtime.sendMessage({ type: 'captcha-watch', tabId: tab.id }).catch(() => {}); // the worker watches its captcha
-  return tab.id;
-}
-
-function setCaptcha(on) {
-  if (!run || run.captcha === on) return;
-  run.captcha = on;
-  renderBanner();
-}
-
-async function googleIndex(domain, signal) {
-  const q = `site:${domain}`;
-  let tabId;
-  try {
-    tabId = await googleTab();
-  } catch {
-    return { state: 'unknown' };
-  }
-  const result = new Promise((resolve) => {
-    const finish = (res) => {
-      if (G.waiter?.finish !== finish) return;
-      clearTimeout(G.waiter.timer);
-      G.waiter = null;
-      signal.removeEventListener('abort', onAbort);
-      resolve(res);
-    };
-    const onAbort = () => finish(null);
-    signal.addEventListener('abort', onAbort, { once: true });
-    G.waiter = { tabId, q: normQuery(q), finish, timer: setTimeout(() => finish({ state: 'unknown' }), 30000) };
-  });
-  chrome.tabs.update(tabId, { url: `https://www.google.com/search?q=${encodeURIComponent(q)}` }).catch(() => G.waiter?.finish({ state: 'unknown' }));
-  return result;
-}
-
-chrome.runtime.onMessage.addListener((msg, sender) => {
-  const w = G.waiter;
-  if (msg?.type !== 'serp' || !w || sender.tab?.id !== w.tabId) return;
-  if (msg.state === 'blocked') {
-    clearTimeout(w.timer); // wait for the user to solve it
-    setCaptcha(true);
-    return;
-  }
-  if (normQuery(msg.q) !== w.q) return;
-  setCaptcha(false);
-  w.finish(msg);
+const google = createGoogleTab({
+  onCaptcha: (on) => {
+    if (!run) return;
+    run.captcha = on;
+    renderBanner();
+  },
 });
-
-chrome.tabs.onRemoved.addListener((tabId) => {
-  if (tabId !== G.tabId) return;
-  G.tabId = null;
-  setCaptcha(false);
-  G.waiter?.finish({ state: 'unknown' });
-});
-
-async function closeGoogleTab() {
-  if (G.tabId == null) return;
-  const id = G.tabId;
-  G.tabId = null;
-  await chrome.tabs.remove(id).catch(() => {});
-}
 
 // ---------- running checks ----------
 
@@ -477,7 +401,7 @@ async function startRun(list, { onlyIndex = false } = {}) {
         next.state = 'indexing';
         next.indexBusy = true;
         scheduleRender();
-        const res = await googleIndex(next.domain, abort.signal);
+        const res = await google.search(`site:${next.domain}`, abort.signal);
         next.indexBusy = false;
         if (res) next.index = { state: res.state, count: res.count ?? null, total: res.total ?? null, more: !!res.more, at: Date.now() };
       }
@@ -503,7 +427,7 @@ async function startRun(list, { onlyIndex = false } = {}) {
   }
   const counts = countVerdicts(list);
   run = null;
-  await closeGoogleTab();
+  await google.close();
   save(true);
   render();
   toast(
@@ -642,7 +566,7 @@ function indexedCell(r) {
   const ix = r.index;
   if (!ix) return h('span', { class: 'v-faint', text: '—' });
   if (ix.state === 'blocked') return h('span', { class: 'v-warn', text: 'Captcha' });
-  if (ix.state === 'unknown') return h('span', { class: 'v-faint', text: '?', title: "Couldn't read Google's results" });
+  if (ix.state === 'unknown') return h('span', { class: 'v-faint', text: '?', title: "Google's answer couldn't be read, or it was 0 in this Chrome profile only. Use the private window option (popup, Options) with Allow in Incognito turned on" });
   if (ix.state === 'none') return h('span', { class: 'v-bad', text: '0' });
   const pages = indexedPages(ix);
   return h('span', { text: pages != null ? fmt(pages) : `${fmt(ix.count)}+`, title: ix.total ? `About ${fmt(ix.total)} results` : `${ix.count} results on page 1` });
@@ -1227,10 +1151,7 @@ function bind() {
   $('banner').addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'stop') stopRun();
-    if (act === 'google-tab' && G.tabId != null) {
-      const tab = await chrome.tabs.update(G.tabId, { active: true });
-      chrome.windows.update(tab.windowId, { focused: true });
-    }
+    if (act === 'google-tab') google.focus();
   });
 
   $('drawerClose').addEventListener('click', closeDrawer);

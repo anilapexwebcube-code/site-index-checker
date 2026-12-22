@@ -637,7 +637,7 @@ function authorCell(r) {
 function indexBadge(state, noindex) {
   if (!state) return faint();
   const i = INDEX[state] || INDEX.unknown;
-  const tip = state === 'none' && noindex ? 'Not in Google. The post has a noindex tag, so Google is told to skip it' : state === 'unknown' ? "Google's answer could not be read. Use Check to look yourself" : '';
+  const tip = state === 'none' && noindex ? 'Not in Google. The post has a noindex tag, so Google is told to skip it' : state === 'unknown' ? "Google's answer could not be read, or it was 0 in this Chrome profile only. Use the private window option (popup, Options) with Allow in Incognito turned on" : '';
   return h('span', { class: `badge ${i.cls}`, text: i.label, title: tip });
 }
 
@@ -656,7 +656,7 @@ function siteIndexCell(r) {
   if (r.gBusy && !r.site) return h('span', { class: 'spin', title: 'Checking Google' });
   const ix = r.site;
   if (!ix) return faint();
-  if (ix.state === 'unknown') return faint('?', "Couldn't read Google's results");
+  if (ix.state === 'unknown') return faint('?', "Google's answer couldn't be read, or it was 0 in this Chrome profile only. Use the private window option (popup, Options) with Allow in Incognito turned on");
   if (ix.state === 'none') return h('span', { class: 'v-bad', text: '0', title: 'Google shows no pages from this site' });
   const pages = indexedPages(ix);
   return h('span', { text: pages != null ? fmt(pages) : `${fmt(ix.count)}+`, title: ix.total ? `About ${fmt(ix.total)} results (Google's estimate)` : `${ix.count} results on page 1; Google hid the total` });

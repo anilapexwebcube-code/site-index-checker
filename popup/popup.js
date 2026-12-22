@@ -3,6 +3,7 @@ import { DEFAULT_CUSTOM_URLS, buildCustomUrls, customDataProvider, customTabLimi
 import { aggregateCustomMetric, buildCustomExportTable, CUSTOM_EXPORT_FIELDS, CUSTOM_METRIC_COLUMNS } from '../lib/custom-export.js';
 import { buildXlsx, download, stamp } from '../lib/xlsx.js';
 import { createBlogMode } from './blog-mode.js';
+import { privateAllowed } from '../lib/private-window.js';
 import '../lib/vefogix-usage.js';   // usage only → Vefogix Studio
 
 globalThis.VefogixUsage.init('index-checker');
@@ -25,6 +26,8 @@ const STATUS = {
   stopped: { group: 'idle', label: 'Not opened', sub: 'Stopped before opening' },
 };
 
+const UNCONFIRMED = { group: 'review', label: 'Not confirmed', sub: '0 results, but only checked in this Chrome profile' };
+
 const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'success', label: 'Success' },
@@ -35,6 +38,7 @@ const FILTERS = [
 
 let settings = withDefaults();
 let toolMode = 'index';
+let privateOk = false; // "Allow in Incognito" is on for the extension
 let customTemplates = DEFAULT_CUSTOM_URLS;
 let customUrlError = '';
 let openingCustomTabs = false;
@@ -158,9 +162,10 @@ function renderSettings() {
     if (settings.stripWww) parts.push('no www');
     if (settings.domainOnly) parts.push('root only');
     parts.push(settings.delay ? `${settings.delay / 1000}s delay` : 'no delay');
-    if (settings.newWindow) parts.push('new window');
-    else if (settings.group) parts.push('grouped');
-    if (settings.buster && settings.engine === 'google') parts.push('Buster'); // @store-line
+    if (privateOn()) parts.push('private window');
+    else if (settings.newWindow) parts.push('new window');
+    if (settings.group && (privateOn() || !settings.newWindow)) parts.push('grouped');
+    if (settings.buster && settings.engine === 'google' && !privateOn()) parts.push('Buster'); // @store-line
   } else {
     if (settings.group) parts.push('grouped');
     if (settings.newWindow) parts.push('new window');
@@ -169,6 +174,7 @@ function renderSettings() {
     if (settings.buster) parts.push('Buster'); // @store-line
   }
   $('optSummary').textContent = toolMode === 'blog' ? blogSummary() : parts.join(' · ');
+  $('privateNote').hidden = toolMode === 'custom' || !settings.privateWindow || privateOk;
   $('indexOptions').hidden = toolMode !== 'index';
   $('blogOptions').hidden = toolMode !== 'blog';
   $('customOptions').hidden = toolMode !== 'custom';
@@ -186,10 +192,20 @@ function renderSettings() {
 /** Blog checker options in one line: its own (posts, Google checks) plus the shared tab options. */
 function blogSummary() {
   const parts = [blog.summary()];
+  if (privateOn()) parts.push('private window');
   if (settings.newWindow) parts.push('new window');
   else if (settings.group) parts.push('grouped');
-  if (settings.buster) parts.push('Buster'); // @store-line
+  if (settings.buster && !privateOn()) parts.push('Buster'); // @store-line
   return parts.join(' · ');
+}
+
+const privateOn = () => settings.privateWindow && privateOk;
+const openExtensionPage = () => chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` });
+
+/** The option first; the rest ("Allow in Incognito") only the user can turn on, in Chrome's page. */
+async function turnOnPrivate() {
+  if (!settings.privateWindow) await saveSetting('privateWindow', true);
+  if (!privateOk) openExtensionPage();
 }
 
 async function saveSetting(key, value) {
@@ -197,6 +213,7 @@ async function saveSetting(key, value) {
   renderSettings();
   renderInput();
   renderQuick();
+  renderResults();
   await chrome.storage.local.set({ settings });
 }
 
@@ -486,12 +503,12 @@ function renderQuick() {
   thisBtn.disabled = !selected.length;
   if (selected.length > 1) {
     $('thisTabLabel').textContent = `${selected.length} selected tabs`;
-    $('thisTabHint').textContent = 'Reload as site: search';
+    $('thisTabHint').textContent = privateOn() ? 'Search in the private window' : 'Reload as site: search';
   } else {
     $('thisTabLabel').textContent = 'This tab';
     $('thisTabHint').textContent = selected.length ? `site:${selected[0]}` : 'Not a website';
   }
-  thisBtn.title = selected.length ? `Reload as: ${selected.map((t) => `site:${t}`).join(', ')}` : 'This page cannot be checked';
+  thisBtn.title = selected.length ? `${privateOn() ? 'Search in the private window' : 'Reload as'}: ${selected.map((t) => `site:${t}`).join(', ')}` : 'This page cannot be checked';
 
   const allBtn = $('allTabs');
   if (allBtn.dataset.armed) return;
@@ -499,7 +516,7 @@ function renderQuick() {
   allBtn.dataset.count = String(all.length);
   $('allTabsLabel').textContent = 'All tabs';
   $('allTabsHint').textContent = all.length ? `${plural(all.length, 'site')} in this window` : 'No websites open';
-  allBtn.title = 'Reload every website tab in this window as a site: search (pinned tabs are skipped)';
+  allBtn.title = privateOn() ? 'Search every website of this window in the private window (pinned tabs are skipped)' : 'Reload every website tab in this window as a site: search (pinned tabs are skipped)';
 }
 
 async function convert(scope) {
@@ -612,7 +629,7 @@ function customExportValues(group) {
     engine: distinct(indexItems, (it) => ENGINES[it.engine]?.name || 'Google'),
     indexedResults: distinct(indexItems, (it) => {
       if (it.state === 'indexed') return it.total ?? (it.count != null ? `${it.count}${it.more ? '+' : ''}` : '');
-      return it.state === 'none' ? 0 : '';
+      return it.state === 'none' && !it.unconfirmed ? 0 : '';
     }),
     details: distinct(group.items, (it) => {
       if (it.kind !== 'custom') return display(it).sub || '';
@@ -633,7 +650,7 @@ function customExportValues(group) {
 function customExportStatusStyle(group) {
   if (group.items.some((it) => (
     (it.kind === 'custom' && it.state === 'error')
-    || (it.kind !== 'custom' && ['none', 'error'].includes(it.state))
+    || (it.kind !== 'custom' && !it.unconfirmed && ['none', 'error'].includes(it.state))
   ))) return 'bad';
   if (group.items.some((it) => display(it).group === 'review')) return 'warn';
   if (group.items.every((it) => ['success', 'indexed'].includes(display(it).group))) return 'good';
@@ -689,7 +706,8 @@ function display(it) {
   }
   const stale = it.state === 'loading' && Date.now() - (it.at || 0) > STALE_MS;
   const key = stale ? 'unknown' : STATUS[it.state] ? it.state : 'unknown';
-  const st = STATUS[key];
+  // 0 results that only this Chrome profile saw say nothing certain about the site
+  const st = key === 'none' && it.unconfirmed ? UNCONFIRMED : STATUS[key];
   let sub = st.sub;
   if (key === 'indexed') {
     sub = it.total
@@ -698,6 +716,7 @@ function display(it) {
         ? `${it.count}${it.more ? '+' : ''} ${it.count === 1 && !it.more ? 'result' : 'results'} on page 1`
         : 'Results found';
   }
+  if (it.private && ['indexed', 'none'].includes(key)) sub += ' · private window';
   const closed = it.tabId == null && !['queued', 'opening', 'stopped', 'error'].includes(key);
   const engine = ENGINES[it.engine]?.name || 'Google';
   return { ...st, sub: `${engine} · ${sub}${closed ? ' · tab closed' : ''}` };
@@ -855,6 +874,18 @@ function renderBanner(counts) {
       h('button', { type: 'button', class: 'btn-sm accent', 'data-act': 'resume', text: 'Resume' })
     );
     banner.hidden = false;
+    return;
+  }
+
+  const unconfirmed = results.items.filter((it) => it.state === 'none' && it.unconfirmed).length;
+  if (unconfirmed) {
+    banner.classList.add('warn');
+    banner.append(
+      icon('warn'),
+      h('div', { class: 'b-text' }, h('b', { text: `${plural(unconfirmed, 'site')} with 0 results, not confirmed` }), h('span', { text: privateOn() ? 'These were searched in this Chrome profile, where Google can show 0 for indexed sites. Check them again: they now open in the private window.' : 'Google can show 0 in this Chrome profile for indexed sites. Turn on the private window and check again.' }))
+    );
+    if (!privateOn()) banner.append(h('button', { type: 'button', class: 'btn-sm accent', 'data-act': 'allow-private', text: 'Turn on' }));
+    banner.hidden = false;
   }
 }
 
@@ -888,7 +919,7 @@ async function copyResults() {
   const lines = [['Site', 'Status', 'Results', 'Engine'].join('\t')];
   for (const it of items) {
     const d = display(it);
-    const n = it.state === 'indexed' ? (it.total ?? (it.count != null ? `${it.count}${it.more ? '+' : ''}` : '')) : it.state === 'none' ? 0 : '';
+    const n = it.state === 'indexed' ? (it.total ?? (it.count != null ? `${it.count}${it.more ? '+' : ''}` : '')) : it.state === 'none' && !it.unconfirmed ? 0 : '';
     lines.push([it.target, d.label, n, ENGINES[it.engine]?.name || ''].join('\t'));
   }
   const text = lines.join('\n');
@@ -928,10 +959,10 @@ function exportExcel() {
   const style = { indexed: 'good', none: 'bad', blocked: 'warn', unknown: 'warn', error: 'bad' };
   const rows = items.map((it) => {
     const d = display(it);
-    const results = it.state === 'indexed' ? (it.total ?? (it.count != null ? (it.more ? `${it.count}+` : it.count) : '')) : it.state === 'none' ? 0 : '';
+    const results = it.state === 'indexed' ? (it.total ?? (it.count != null ? (it.more ? `${it.count}+` : it.count) : '')) : it.state === 'none' && !it.unconfirmed ? 0 : '';
     return [
       { v: it.target, href: `https://${it.target}` },
-      { v: d.label, style: style[it.state] },
+      { v: d.label, style: it.unconfirmed ? 'warn' : style[it.state] },
       results,
       ENGINES[it.engine]?.name || '',
       { v: `site:${it.target}`, href: ENGINES[it.engine]?.url(`site:${it.target}`) },
@@ -1056,9 +1087,11 @@ function bind() {
     if (!b) return;
     if (b.dataset.act === 'focus') send({ type: 'focus', id: b.dataset.id });
     else if (b.dataset.act === 'get-buster') chrome.tabs.create({ url: BUSTER_URL }); // @store-line
+    else if (b.dataset.act === 'allow-private') turnOnPrivate();
     else send({ type: b.dataset.act });
   });
 
+  $('privateAllow').addEventListener('click', turnOnPrivate);
   $('copyBtn').addEventListener('click', copyResults);
   $('excelBtn').addEventListener('click', exportExcel);
   $('dashBtn').addEventListener('click', () => openDashboard());
@@ -1107,6 +1140,7 @@ async function init() {
     chrome.windows.getCurrent(),
   ]);
   settings = withDefaults(local.settings);
+  privateOk = await privateAllowed();
   toolMode = TOOLS.includes(local.toolMode) ? local.toolMode : 'index';
   const customUrlsText = storedCustomUrls(local.customUrls);
   $('customUrls').value = customUrlsText;

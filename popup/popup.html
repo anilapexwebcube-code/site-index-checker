@@ -73,6 +73,12 @@
         <ul id="preview" class="preview" hidden></ul>
       </section>
 
+      <div id="privateNote" class="banner warn" hidden>
+        <svg><use href="#i-warn"/></svg>
+        <div class="b-text"><b>Private window is not allowed yet</b><span>Turn on "Allow in Incognito" for this extension. Until then searches open in this profile.</span></div>
+        <button id="privateAllow" type="button" class="btn-sm accent">Turn on</button>
+      </div>
+
       <details id="options" class="card options">
         <summary>
           <span class="opt-title">Options</span>
@@ -100,12 +106,16 @@
             <input type="checkbox" class="switch" data-key="group" />
           </label>
           <label class="row">
+            <span class="row-text">Open in a private window<small>Google can show 0 results in your profile for sites that are indexed</small></span>
+            <input type="checkbox" class="switch" data-key="privateWindow" />
+          </label>
+          <label class="row">
             <span class="row-text">Open in a new window<small>Separate window in this Chrome profile</small></span>
             <input type="checkbox" class="switch" data-key="newWindow" />
           </label>
           <!-- @store-cut -->
           <label class="row">
-            <span class="row-text">Auto-solve Google's captcha<small>With the free Buster extension - 2 tries, then it's yours to solve</small></span>
+            <span class="row-text">Auto-solve Google's captcha<small>With the free Buster extension, not in the private window: solve it there yourself</small></span>
             <input type="checkbox" class="switch" data-key="buster" />
           </label>
           <!-- @store-end -->
@@ -154,12 +164,16 @@
             <input type="checkbox" class="switch" data-key="group" />
           </label>
           <label class="row">
+            <span class="row-text">Open in a private window<small>For the Google searches. Site Audit and Broken Links use this too</small></span>
+            <input type="checkbox" class="switch" data-key="privateWindow" />
+          </label>
+          <label class="row">
             <span class="row-text">Open in a new window<small>The check runs in its own window, away from your tabs</small></span>
             <input type="checkbox" class="switch" data-key="newWindow" />
           </label>
           <!-- @store-cut -->
           <label class="row">
-            <span class="row-text">Auto-solve Google's captcha<small>With the free Buster extension - 2 tries, then it's yours to solve</small></span>
+            <span class="row-text">Auto-solve Google's captcha<small>With the free Buster extension, not in the private window: solve it there yourself</small></span>
             <input type="checkbox" class="switch" data-key="buster" />
           </label>
           <!-- @store-end -->

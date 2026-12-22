@@ -191,8 +191,7 @@
     const page = document.querySelector(google ? '#search, #center_col, #rcnt, #res, #main' : '#b_results, #b_content');
     if (!page) return null; // not rendered yet
 
-    const scope = google ? document.querySelector('#search') || document.querySelector('#center_col') : document.querySelector('#b_results');
-    if (!scope) return { state: 'none' };
+    const scope = google ? document.querySelector('#search') || document.querySelector('#center_col') || page : document.querySelector('#b_results') || page;
 
     const links = google
       ? [...scope.querySelectorAll('a[href] h3')].map((h3) => h3.closest('a'))
@@ -225,6 +224,16 @@
         if (host && onTarget(host)) direct.add(a.href.split('#')[0]);
       }
       count = direct.size;
+    }
+    if (!count) {
+      // Titles or links in a layout this script doesn't know: the green addresses still name the site.
+      const shown = new Set();
+      for (const cite of scope.querySelectorAll('cite')) {
+        const text = cite.textContent.trim();
+        const host = hostOf(text.replace(/^[a-z][a-z\d+.-]*:\/\//i, ''));
+        if (host && onTarget(host)) shown.add(text);
+      }
+      count = shown.size;
     }
 
     if (!count) return { state: 'none' };

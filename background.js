@@ -7,6 +7,7 @@ import { mergeCustomMetrics } from './lib/custom-metrics.js';
 import { clearJob, focusGoogle, startJob, stopJob, syncFull } from './lib/bl-job.js';
 import { chainOf, startRedirectLog } from './lib/redirect-log.js';
 import { createGoogleTab } from './lib/google-tab.js';
+import { openPrivateTab, showPrivateCaptcha, usePrivateWindow } from './lib/private-window.js';
 import './lib/vefogix-usage.js';   // usage only (a check ran, how many - never the sites) → Vefogix Studio
 
 globalThis.VefogixUsage.init('index-checker');
@@ -52,7 +53,8 @@ async function getSettings() {
 }
 
 const findItem = (s, id) => s.items.find((i) => i.id === id);
-const fresh = { count: null, total: null, more: false };
+// private: the answer came from a private window; unconfirmed: 0 results, but only in this profile
+const fresh = { count: null, total: null, more: false, private: false, unconfirmed: false };
 const CUSTOM_DATA_LABELS = {
   'ahrefs-traffic': 'Ahrefs traffic',
   'ahrefs-authority': 'Ahrefs authority',
@@ -152,7 +154,14 @@ async function openItem(item) {
   let tab = null;
 
   try {
-    if (via.tabId != null) {
+    // A normal tab can't become private: its search opens in the private window instead.
+    const inPlace = via.tabId != null && (await chrome.tabs.get(via.tabId)).incognito;
+    if (!inPlace && (await usePrivateWindow())) {
+      tab = await openPrivateTab(url, { windowId: (await load()).privateWindowId, active: !!via.active });
+    }
+    if (tab) {
+      // opened in the private window
+    } else if (via.tabId != null) {
       tab = await chrome.tabs.update(via.tabId, { url });
     } else if (via.newWindow) {
       const run = runs.get(via.run);
@@ -180,6 +189,7 @@ async function openItem(item) {
     if (!it || it.state !== 'opening') return false; // cleared or re-queued meanwhile
     delete it.via;
     if (s.progress) s.progress.done++;
+    if (tab?.incognito) s.privateWindowId = tab.windowId;
     if (!tab) return void Object.assign(it, { tabId: null, state: 'error' });
     for (const x of s.items) if (x.tabId === tab.id) x.tabId = null; // a reused tab belongs to the new check
     Object.assign(it, { tabId: tab.id, state: 'loading', at: Date.now() });
@@ -502,7 +512,9 @@ async function recheck(id) {
     }
     return;
   }
-  if (it.tabId != null) {
+  // A result from a normal tab moves to the private window when that option is on.
+  const open = it.tabId != null ? await chrome.tabs.get(it.tabId).catch(() => null) : null;
+  if (open && (open.incognito || !(await usePrivateWindow()))) {
     try {
       await chrome.tabs.update(it.tabId, { url: searchUrl(it.target, it.engine) });
       await update((s) => {
@@ -741,7 +753,9 @@ async function onSerpResult(msg, tab) {
     const autoSolved = !blocked && (it.captcha?.state === 'solving' || it.captcha?.state === 'solved'); // @store-line
     // @store-only const autoSolved = false; // the user solves captchas: the queue waits for Resume
     if (!blocked) delete it.captcha;
-    Object.assign(it, { ...fresh, state: msg.state, count: msg.count ?? null, total: msg.total ?? null, more: !!msg.more, at: Date.now() });
+    Object.assign(it, { ...fresh, state: msg.state, count: msg.count ?? null, total: msg.total ?? null, more: !!msg.more, private: !!tab.incognito, at: Date.now() });
+    if (msg.state === 'none' && it.engine === 'google' && !tab.incognito) it.unconfirmed = true;
+    if (blocked) showPrivateCaptcha(tab);
 
     if (blocked && pumping) {
       // Hammering Google after a captcha only makes it worse: pause the rest.
@@ -813,6 +827,7 @@ async function withCaptcha(tabId, fn) {
 async function onCaptcha(msg, sender) {
   const tabId = sender.tab?.id;
   if (tabId == null || sender.frameId !== 0 || !SORRY.test(sender.url || '')) return null;
+  if (sender.tab.incognito) return { go: false }; // in the private window the user solves it
 
   if (msg.step === 'start') {
     if (!(await getSettings()).buster) return { go: false };
